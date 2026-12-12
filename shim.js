@@ -1,0 +1,94 @@
+/* RD Trials standalone: Firebase stands in for the Claude page capabilities (db, assets).
+   Data lives in the owner's own Firebase project; only his Google account can read or write it. */
+(function(){
+"use strict";
+var CFG=window.RD_FB_CONFIG;window.__RD_PWA=1;
+var fb=window.firebase;fb.initializeApp(CFG);
+var auth=fb.auth(),fs=fb.firestore();
+try{fs.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
+auth.setPersistence(fb.auth.Auth.Persistence.LOCAL).catch(function(){});
+var readyFn,ready=new Promise(function(r){readyFn=r});
+var wait=function(p,ms){return Promise.race([p,new Promise(function(r){setTimeout(r,ms)})])};
+
+/* ---------- sign-in screen ---------- */
+function loginBox(show,msg){var o=document.getElementById("rdlogin");
+  if(!show){if(o)o.remove();return}
+  if(!o){o=document.createElement("div");o.id="rdlogin";document.body.appendChild(o)}
+  o.style.cssText="position:fixed;inset:0;z-index:200;background:#6F0A42;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:16px 'Noto Naskh Arabic',sans-serif;direction:rtl";
+  o.innerHTML='<img src="icon-192.png" style="width:96px;border-radius:20px;background:#fff"><div style="font-size:22px;font-weight:700">تجارب البحث والتطوير</div><div>ادخل مرة واحدة بحساب Google الخاص بك. بعدها يعمل التطبيق بلا إنترنت أيضاً.</div>'+
+    '<button id="rdgo" style="font:inherit;font-size:18px;padding:14px 22px;border:0;border-radius:14px;background:#fff;color:#6F0A42;font-weight:700">دخول بحساب Google</button><div id="rdlm" style="font-size:13px;opacity:.85">'+(msg||"")+'</div>';
+  document.getElementById("rdgo").onclick=function(){var p=new fb.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+    auth.signInWithPopup(p).catch(function(e){if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))return auth.signInWithRedirect(p);var m=document.getElementById("rdlm");if(m)m.textContent="تعذّر الدخول: "+(e.code||e.message)})}}
+auth.getRedirectResult().catch(function(e){loginBox(true,"تعذّر الدخول: "+(e.code||e.message))});
+var signedOnce=false;
+auth.onAuthStateChanged(function(u){if(u){signedOnce=true;loginBox(false);readyFn(dbApi)}
+  else{var go=function(){if(document.body)loginBox(true);else setTimeout(go,50)};go()}});
+window.rdSignOut=function(){auth.signOut()};
+
+/* ---------- db: same shape as the Claude page database ---------- */
+function docApi(c,id){var r=fs.collection(c).doc(id);
+  return{get:function(){return r.get().catch(function(){return r.get({source:"cache"})})},
+    set:function(d){return wait(r.set(clean(d)),1500)},
+    delete:function(){return wait(r.delete(),1500)},
+    onSnapshot:function(a,b){return r.onSnapshot(a,b)}}}
+function colApi(c){var q=fs.collection(c);return{doc:function(id){return docApi(c,id)},
+  onSnapshot:function(a,b){return q.onSnapshot({includeMetadataChanges:false},a,b)},
+  get:function(){return q.get()}}}
+function clean(o){return JSON.parse(JSON.stringify(o===undefined?null:o))}
+var dbApi={collection:colApi};
+
+/* ---------- pictures: stored as compressed JPEG text in the database ---------- */
+function shrink(blob,max,q){return new Promise(function(res){var u=URL.createObjectURL(blob),im=new Image();
+  im.onload=function(){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",q))};
+  im.onerror=function(){URL.revokeObjectURL(u);var f=new FileReader();f.onload=function(){res(String(f.result))};f.readAsDataURL(blob)};im.src=u})}
+async function putPic(id,blob){var d=await shrink(blob,1600,0.8);if(d.length>950000)d=await shrink(blob,1200,0.7);if(d.length>950000)d=await shrink(blob,900,0.6);
+  await wait(fs.collection("blobs").doc(id).set({d:d,at:Date.now()}),1500);cache[id]=d;return d}
+var assetsApi={upload:async function(blob,o){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);await putPic(id,blob);return{id:id,url:"/_blob/"+id}},
+  delete:function(id){return wait(fs.collection("blobs").doc(id).delete(),1500)}};
+var cache={},busy={};
+function picId(src){var m=/\/_blob\/([^?#"]+)/.exec(src);if(m)return m[1];m=/(?:^|\/)photos\/(t\/)?([^\/]+)\.jpg/.exec(src);if(m)return "p_"+(m[1]?"t_":"")+m[2];return null}
+async function loadPic(id){if(cache[id])return cache[id];if(busy[id])return busy[id];
+  busy[id]=fs.collection("blobs").doc(id).get().catch(function(){return fs.collection("blobs").doc(id).get({source:"cache"})}).then(function(s){var d=s&&s.exists?s.data().d:"";if(d)cache[id]=d;delete busy[id];return d}).catch(function(){delete busy[id];return ""});return busy[id]}
+function fixImg(im){var s=im.getAttribute("src")||"";if(!s||s.indexOf("data:")===0||s.indexOf("blob:")===0)return;var id=picId(s);if(!id)return;
+  im.setAttribute("data-rd",s);im.removeAttribute("src");ready.then(function(){return loadPic(id)}).then(function(d){if(d&&im.getAttribute("data-rd")===s)im.src=d})}
+function scan(n){if(!n||n.nodeType!==1)return;if(n.tagName==="IMG")fixImg(n);var l=n.querySelectorAll?n.querySelectorAll("img[src]"):[];for(var i=0;i<l.length;i++)fixImg(l[i])}
+new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==="attributes")fixImg(m.target);else m.addedNodes.forEach(scan)})})
+  .observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["src"]});
+/* links that open a full photo */
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var id=picId(a.getAttribute("href")||"");if(!id)return;
+  e.preventDefault();loadPic(id).then(function(d){if(!d)return;var w=window.open();if(w)w.document.write('<img src="'+d+'" style="max-width:100%">')})},true);
+
+/* ---------- recipe library: kept in the database in parts ---------- */
+var f0=window.fetch.bind(window);
+window.fetch=function(u,o){var s=String(u&&u.url||u);
+  if(/(^|\/)library\.json/.test(s))return ready.then(function(){return fs.collection("lib").get().catch(function(){return fs.collection("lib").get({source:"cache"})})}).then(function(q){
+      var parts=q.docs.map(function(d){return d.data()}).sort(function(a,b){return a.i-b.i}).map(function(x){return x.t}).join("");
+      if(!parts)return new Response("",{status:404});return new Response(parts,{status:200,headers:{"Content-Type":"application/json"}})});
+  return f0(u,o)};
+
+/* ---------- capabilities the page asks for ---------- */
+window.claude={use:function(name){
+  if(name==="db")return ready;
+  if(name==="assets")return ready.then(function(){return assetsApi});
+  if(name==="downloads")return Promise.resolve({save:function(o){var u=URL.createObjectURL(o.data),a=document.createElement("a");a.href=u;a.download=o.filename||"file";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},4000);return Promise.resolve()}});
+  var e=new Error("na");e.code="na";return Promise.reject(e)}};
+
+/* ---------- one-time import of everything from the Claude app ---------- */
+window.rdImportAll=async function(inp){var f=inp.files&&inp.files[0];inp.value="";if(!f)return;var st=document.getElementById("rdimp");
+  var say=function(t){if(st)st.textContent=t};say("جارٍ القراءة…");var E;try{E=JSON.parse(await f.text())}catch(e){say("الملف غير صالح");return}
+  if(!E||E.kind!=="rd-full"){say("هذا ليس ملف النقل الكامل");return}
+  await ready;var n=0,tot=0;["trials","records","media","changes"].forEach(function(c){tot+=Object.keys(E[c]||{}).length});tot+=Object.keys(E.pics||{}).length;
+  var tick=function(){n++;if(n%10===0)say("جارٍ النقل "+n+" / "+tot)};
+  for(var c of ["trials","records","media","changes"]){for(var k of Object.keys(E[c]||{})){await fs.collection(c).doc(k).set(clean(E[c][k]));tick()}}
+  if(E.lib){var t=JSON.stringify(E.lib),sz=800000;for(var i=0;i*sz<t.length;i++)await fs.collection("lib").doc("p"+String(i).padStart(3,"0")).set({i:i,t:t.slice(i*sz,(i+1)*sz)})}
+  for(var id of Object.keys(E.pics||{})){var d=E.pics[id];if(d&&d.length<1000000)await fs.collection("blobs").doc(id).set({d:d,at:Date.now()});tick()}
+  if(E.appKey){localStorage.setItem("rd_k",E.appKey);await wait(fs.collection("cfg").doc("k").set({k:E.appKey,at:Date.now()}),1500)}
+  localStorage.setItem("rd_full_imp",String(Date.now()));say("✓ نُقل كل شيء: "+n+" عنصر.");
+  if(!window.__RD_MOUNTED&&window.rdBootGo)setTimeout(window.rdBootGo,600)};
+})();
+/* home-page card in the standalone app */
+window.pwaBox=function(){var u=firebase.auth().currentUser,done=localStorage.getItem("rd_full_imp");
+  return '<div class="card emb" style="border-color:#6F0A42;background:#FBF3F7"><b>📱 التطبيق المستقل</b> · يعمل بلا Claude وبلا إنترنت، ويتزامن وحده بين الهاتف واللابتوب.'+
+   '<div class="lbl">الحساب: '+(u?String(u.email||"").replace(/</g,""):"—")+' · <a href="#" onclick="rdSignOut();return false">خروج</a></div>'+
+   (done?'':'<label class="btn ghost" style="display:block;text-align:center;margin-top:8px">📥 انقل كل البيانات من تطبيق Claude (مرة واحدة)<input type="file" accept=".json,application/json" hidden onchange="rdImportAll(this)"></label><div class="lbl" id="rdimp"></div>')+'</div>'};

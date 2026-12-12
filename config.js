@@ -1,0 +1,1 @@
+window.RD_FB_CONFIG={apiKey:"AIzaSyCIGuBI2MFQ2WKFcxsdreMuWpuOBr4W9D0",authDomain:"rd-trials.firebaseapp.com",projectId:"rd-trials",storageBucket:"rd-trials.firebasestorage.app",messagingSenderId:"751689803472",appId:"1:751689803472:web:35dcc3e42c849fe13520d5"};
