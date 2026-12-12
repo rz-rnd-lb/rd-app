@@ -2,7 +2,7 @@
    Data lives in the owner's own Firebase project; only his Google account can read or write it. */
 (function(){
 "use strict";
-var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="7";window.__RD_PWA=1;
+var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="8";window.__RD_PWA=1;
 var fb=window.firebase;fb.initializeApp(CFG);
 var auth=fb.auth(),fs=fb.firestore();
 try{fs.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
@@ -82,7 +82,7 @@ window.claude={use:function(name){
 
 /* ---------- one-time import of everything from the Claude app ---------- */
 window.rdImportAll=async function(inp){var f=inp.files&&inp.files[0];inp.value="";if(!f)return;var st=document.getElementById("rdimp");
-  var say=function(t){if(st)st.textContent=t};say("جارٍ القراءة…");var E;try{E=JSON.parse(await f.text())}catch(e){say("الملف غير صالح");return}
+  var say=function(t){window.RD_IMP=t;var e=document.getElementById("rdimp");if(e)e.textContent=t;else if(st)st.textContent=t};say("جارٍ القراءة…");var E;try{E=JSON.parse(await f.text())}catch(e){say("الملف غير صالح");return}
   if(!E||E.kind!=="rd-full"){say("هذا ليس ملف النقل الكامل");return}
   await ready;var u=auth.currentUser,who=u?String(u.email||""):"";
   var jobs=[];["trials","records","media","changes"].forEach(function(c){Object.keys(E[c]||{}).forEach(function(k){jobs.push([c,k,enc(E[c][k])])})});
@@ -106,4 +106,4 @@ window.pwaBox=function(){var u=firebase.auth().currentUser,done=localStorage.get
   return '<div class="card emb" style="border-color:#6F0A42;background:#FBF3F7"><b>📱 التطبيق المستقل</b> · يعمل بلا Claude وبلا إنترنت، ويتزامن وحده بين الهاتف واللابتوب.'+
    '<div class="lbl">الحساب: '+(u?String(u.email||"").replace(/</g,""):"—")+' · <a href="#" onclick="rdSignOut();return false">خروج</a></div>'+
    '<div class="lbl" dir="ltr" style="text-align:right">'+(function(){var P=window.RD_PIC||{};return 'الصور: ظاهرة '+(P.ok||0)+' · غير موجودة '+(P.miss||0)+(P.last?' ('+P.last+')':'')+' · خطأ '+(P.fail||0)+(P.err?' · '+String(P.err).replace(/</g,'').slice(0,80):'')+' · نسخة '+window.RD_SHIM_V})()+'</div>'+
-   (done?'':'<label class="btn ghost" style="display:block;text-align:center;margin-top:8px">📥 انقل كل البيانات من تطبيق Claude (مرة واحدة)<input type="file" accept=".json,application/json" hidden onchange="rdImportAll(this)"></label><div class="lbl" id="rdimp"></div>')+'</div>'};
+   (done?'':'<label class="btn ghost" style="display:block;text-align:center;margin-top:8px">📥 انقل كل البيانات من تطبيق Claude (مرة واحدة)<input type="file" accept=".json,application/json" hidden onchange="rdImportAll(this)"></label><div class="lbl" id="rdimp">'+String(window.RD_IMP||"").replace(/</g,"")+'</div>')+'</div>'};
