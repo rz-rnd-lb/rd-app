@@ -29,7 +29,7 @@ async function go(k){
     localStorage.removeItem(LS);screen('<div>مفتاح التطبيق غير صحيح. اختر ملف النقل الأحدث من تطبيق Claude.</div>');ask()}}
 function ask(){
   var o=screen('<div style="font-size:22px;font-weight:700">تجارب البحث والتطوير</div><div style=\"font-size:14px;opacity:.9;margin-top:4px\">إعداد <b>رياض زهر</b><br><span dir=\"ltr\">Prepared by Riyad Zahr</span></div><div>أول مرة فقط: اختر ملف النقل الذي حفظته من تطبيق Claude<br>(اسمه يبدأ بـ RD_full_transfer).</div>'+
-    '<label style="font-size:18px;padding:14px 22px;border-radius:14px;background:#fff;color:#6F0A42;font-weight:700">📥 اختر ملف النقل<input type="file" accept=".json,application/json" hidden id="rdbf"></label><div id="rdimp" style="font-size:14px"></div><div style="font-size:13px;opacity:.85">الحساب: '+String((window.firebase&&firebase.auth().currentUser||{}).email||'').replace(/</g,'')+'</div>');
+    '<label style="font-size:18px;padding:14px 22px;border-radius:14px;background:#fff;color:#6F0A42;font-weight:700">📥 اختر ملف النقل<input type="file" accept=".json,application/json" hidden id="rdbf"></label><div id="rdimp" style="font-size:14px"></div><div style="font-size:13px;opacity:.85">نسخة التحميل '+(window.RD_SHIM_V||'?')+' · الحساب: '+String((window.firebase&&firebase.auth().currentUser||{}).email||'').replace(/</g,'')+'</div>');
   o.querySelector("#rdbf").onchange=function(){window.rdImportAll(this)}}
 window.rdBootGo=function(){var k=localStorage.getItem(LS);if(k)go(k)};
 async function start(){
