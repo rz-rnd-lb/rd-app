@@ -25,15 +25,21 @@ auth.onAuthStateChanged(function(u){if(u){signedOnce=true;loginBox(false);readyF
   else{var go=function(){if(document.body)loginBox(true);else setTimeout(go,50)};go()}});
 window.rdSignOut=function(){auth.signOut()};
 
-/* ---------- db: same shape as the Claude page database ---------- */
+/* ---------- db: same shape as the Claude page database ----------
+   Each record is stored as one JSON text field: Firestore refuses lists inside lists, which trial plans use. */
+function enc(d){return{__j:JSON.stringify(d===undefined?null:d),at:Date.now()}}
+function dec(d){if(d&&typeof d.__j==="string"){try{return JSON.parse(d.__j)}catch(e){return null}}return d}
+function wDoc(x){return{id:x.id,exists:x.exists,ref:x.ref,metadata:x.metadata,data:function(){return x.exists?dec(x.data()):undefined}}}
+function wQ(q){var docs=q.docs.map(wDoc);return{docs:docs,size:docs.length,empty:!docs.length,metadata:q.metadata,forEach:function(f){docs.forEach(f)},
+  docChanges:function(){return q.docChanges().map(function(c){return{type:c.type,doc:wDoc(c.doc),oldIndex:c.oldIndex,newIndex:c.newIndex}})}}}
 function docApi(c,id){var r=fs.collection(c).doc(id);
-  return{get:function(){return r.get().catch(function(){return r.get({source:"cache"})})},
-    set:function(d){return wait(r.set(clean(d)),1500)},
+  return{get:function(){return r.get().catch(function(){return r.get({source:"cache"})}).then(wDoc)},
+    set:function(d){return wait(r.set(enc(d)),1500)},
     delete:function(){return wait(r.delete(),1500)},
-    onSnapshot:function(a,b){return r.onSnapshot(a,b)}}}
+    onSnapshot:function(a,b){return r.onSnapshot(function(x){a(wDoc(x))},b)}}}
 function colApi(c){var q=fs.collection(c);return{doc:function(id){return docApi(c,id)},
-  onSnapshot:function(a,b){return q.onSnapshot({includeMetadataChanges:false},a,b)},
-  get:function(){return q.get()}}}
+  onSnapshot:function(a,b){return q.onSnapshot({includeMetadataChanges:false},function(x){a(wQ(x))},b)},
+  get:function(){return q.get().then(wQ)}}}
 function clean(o){return JSON.parse(JSON.stringify(o===undefined?null:o))}
 var dbApi={collection:colApi};
 
@@ -79,7 +85,7 @@ window.rdImportAll=async function(inp){var f=inp.files&&inp.files[0];inp.value="
   var say=function(t){if(st)st.textContent=t};say("جارٍ القراءة…");var E;try{E=JSON.parse(await f.text())}catch(e){say("الملف غير صالح");return}
   if(!E||E.kind!=="rd-full"){say("هذا ليس ملف النقل الكامل");return}
   await ready;var u=auth.currentUser,who=u?String(u.email||""):"";
-  var jobs=[];["trials","records","media","changes"].forEach(function(c){Object.keys(E[c]||{}).forEach(function(k){jobs.push([c,k,clean(E[c][k])])})});
+  var jobs=[];["trials","records","media","changes"].forEach(function(c){Object.keys(E[c]||{}).forEach(function(k){jobs.push([c,k,enc(E[c][k])])})});
   if(E.lib){var t=JSON.stringify(E.lib),sz=800000;for(var i=0;i*sz<t.length;i++)jobs.push(["lib","p"+String(i).padStart(3,"0"),{i:i,t:t.slice(i*sz,(i+1)*sz)}])}
   Object.keys(E.pics||{}).forEach(function(id){var d=E.pics[id];if(d&&d.length<1000000)jobs.push(["blobs",id,{d:d,at:Date.now()}])});
   var n=0,tot=jobs.length;say("جارٍ النقل 0 / "+tot+" · "+who);
