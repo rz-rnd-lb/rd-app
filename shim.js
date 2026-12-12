@@ -2,7 +2,7 @@
    Data lives in the owner's own Firebase project; only his Google account can read or write it. */
 (function(){
 "use strict";
-var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="6";window.__RD_PWA=1;
+var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="7";window.__RD_PWA=1;
 var fb=window.firebase;fb.initializeApp(CFG);
 var auth=fb.auth(),fs=fb.firestore();
 try{fs.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
@@ -52,10 +52,10 @@ async function putPic(id,blob){var d=await shrink(blob,1600,0.8);if(d.length>950
   await wait(fs.collection("blobs").doc(id).set({d:d,at:Date.now()}),1500);cache[id]=d;return d}
 var assetsApi={upload:async function(blob,o){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);await putPic(id,blob);return{id:id,url:"/_blob/"+id}},
   delete:function(id){return wait(fs.collection("blobs").doc(id).delete(),1500)}};
-var cache={},busy={};
+var cache={},busy={};window.RD_PIC={ok:0,miss:0,fail:0,err:"",last:""};
 function picId(src){var m=/\/_blob\/([^?#"]+)/.exec(src);if(m)return m[1];m=/(?:^|\/)photos\/(t\/)?([^\/]+)\.jpg/.exec(src);if(m)return "p_"+(m[1]?"t_":"")+m[2];return null}
 async function loadPic(id){if(cache[id])return cache[id];if(busy[id])return busy[id];
-  busy[id]=fs.collection("blobs").doc(id).get().catch(function(){return fs.collection("blobs").doc(id).get({source:"cache"})}).then(function(s){var d=s&&s.exists?s.data().d:"";if(d)cache[id]=d;delete busy[id];return d}).catch(function(){delete busy[id];return ""});return busy[id]}
+  busy[id]=fs.collection("blobs").doc(id).get().catch(function(e){window.RD_PIC.err=((e&&e.code)||String(e))+" · "+id;return fs.collection("blobs").doc(id).get({source:"cache"})}).then(function(s){var d=s&&s.exists?s.data().d:"";if(d){cache[id]=d;window.RD_PIC.ok++}else{window.RD_PIC.miss++;window.RD_PIC.last=id}delete busy[id];return d}).catch(function(e){window.RD_PIC.fail++;window.RD_PIC.err=((e&&e.code)||String(e))+" · "+id;delete busy[id];return ""});return busy[id]}
 function fixImg(im){var s=im.getAttribute("src")||"";if(!s||s.indexOf("data:")===0||s.indexOf("blob:")===0)return;var id=picId(s);if(!id)return;
   im.setAttribute("data-rd",s);im.removeAttribute("src");ready.then(function(){return loadPic(id)}).then(function(d){if(d&&im.getAttribute("data-rd")===s)im.src=d})}
 function scan(n){if(!n||n.nodeType!==1)return;if(n.tagName==="IMG")fixImg(n);var l=n.querySelectorAll?n.querySelectorAll("img[src]"):[];for(var i=0;i<l.length;i++)fixImg(l[i])}
@@ -105,4 +105,5 @@ window.rdImportAll=async function(inp){var f=inp.files&&inp.files[0];inp.value="
 window.pwaBox=function(){var u=firebase.auth().currentUser,done=localStorage.getItem("rd_full_imp");
   return '<div class="card emb" style="border-color:#6F0A42;background:#FBF3F7"><b>📱 التطبيق المستقل</b> · يعمل بلا Claude وبلا إنترنت، ويتزامن وحده بين الهاتف واللابتوب.'+
    '<div class="lbl">الحساب: '+(u?String(u.email||"").replace(/</g,""):"—")+' · <a href="#" onclick="rdSignOut();return false">خروج</a></div>'+
+   '<div class="lbl" dir="ltr" style="text-align:right">'+(function(){var P=window.RD_PIC||{};return 'الصور: ظاهرة '+(P.ok||0)+' · غير موجودة '+(P.miss||0)+(P.last?' ('+P.last+')':'')+' · خطأ '+(P.fail||0)+(P.err?' · '+String(P.err).replace(/</g,'').slice(0,80):'')+' · نسخة '+window.RD_SHIM_V})()+'</div>'+
    (done?'':'<label class="btn ghost" style="display:block;text-align:center;margin-top:8px">📥 انقل كل البيانات من تطبيق Claude (مرة واحدة)<input type="file" accept=".json,application/json" hidden onchange="rdImportAll(this)"></label><div class="lbl" id="rdimp"></div>')+'</div>'};
