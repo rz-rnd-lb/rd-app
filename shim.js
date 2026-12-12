@@ -15,7 +15,7 @@ function loginBox(show,msg){var o=document.getElementById("rdlogin");
   if(!show){if(o)o.remove();return}
   if(!o){o=document.createElement("div");o.id="rdlogin";document.body.appendChild(o)}
   o.style.cssText="position:fixed;inset:0;z-index:200;background:#6F0A42;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:16px 'Noto Naskh Arabic',sans-serif;direction:rtl";
-  o.innerHTML='<img src="icon-192.png" style="width:96px;border-radius:20px;background:#fff"><div style="font-size:22px;font-weight:700">تجارب البحث والتطوير</div><div>ادخل مرة واحدة بحساب Google الخاص بك. بعدها يعمل التطبيق بلا إنترنت أيضاً.</div>'+
+  o.innerHTML='<img src="icon-192.png" style="width:96px;border-radius:20px;background:#fff"><div style="font-size:22px;font-weight:700">تجارب البحث والتطوير</div><div style="font-size:14px;opacity:.9;margin-top:4px">إعداد <b>رياض زهر</b><br><span dir="ltr">Prepared by Riyad Zahr</span></div><div>ادخل مرة واحدة بحساب Google الخاص بك. بعدها يعمل التطبيق بلا إنترنت أيضاً.</div>'+
     '<button id="rdgo" style="font:inherit;font-size:18px;padding:14px 22px;border:0;border-radius:14px;background:#fff;color:#6F0A42;font-weight:700">دخول بحساب Google</button><div id="rdlm" style="font-size:13px;opacity:.85">'+(msg||"")+'</div>';
   document.getElementById("rdgo").onclick=function(){var p=new fb.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
     auth.signInWithPopup(p).catch(function(e){if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))return auth.signInWithRedirect(p);var m=document.getElementById("rdlm");if(m)m.textContent="تعذّر الدخول: "+(e.code||e.message)})}}
