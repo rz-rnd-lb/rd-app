@@ -78,13 +78,21 @@ window.claude={use:function(name){
 window.rdImportAll=async function(inp){var f=inp.files&&inp.files[0];inp.value="";if(!f)return;var st=document.getElementById("rdimp");
   var say=function(t){if(st)st.textContent=t};say("جارٍ القراءة…");var E;try{E=JSON.parse(await f.text())}catch(e){say("الملف غير صالح");return}
   if(!E||E.kind!=="rd-full"){say("هذا ليس ملف النقل الكامل");return}
-  await ready;var n=0,tot=0;["trials","records","media","changes"].forEach(function(c){tot+=Object.keys(E[c]||{}).length});tot+=Object.keys(E.pics||{}).length;
-  var tick=function(){n++;if(n%10===0)say("جارٍ النقل "+n+" / "+tot)};
-  for(var c of ["trials","records","media","changes"]){for(var k of Object.keys(E[c]||{})){await fs.collection(c).doc(k).set(clean(E[c][k]));tick()}}
-  if(E.lib){var t=JSON.stringify(E.lib),sz=800000;for(var i=0;i*sz<t.length;i++)await fs.collection("lib").doc("p"+String(i).padStart(3,"0")).set({i:i,t:t.slice(i*sz,(i+1)*sz)})}
-  for(var id of Object.keys(E.pics||{})){var d=E.pics[id];if(d&&d.length<1000000)await fs.collection("blobs").doc(id).set({d:d,at:Date.now()});tick()}
-  if(E.appKey){localStorage.setItem("rd_k",E.appKey);await wait(fs.collection("cfg").doc("k").set({k:E.appKey,at:Date.now()}),1500)}
-  localStorage.setItem("rd_full_imp",String(Date.now()));say("✓ نُقل كل شيء: "+n+" عنصر.");
+  await ready;var u=auth.currentUser,who=u?String(u.email||""):"";
+  var jobs=[];["trials","records","media","changes"].forEach(function(c){Object.keys(E[c]||{}).forEach(function(k){jobs.push([c,k,clean(E[c][k])])})});
+  if(E.lib){var t=JSON.stringify(E.lib),sz=800000;for(var i=0;i*sz<t.length;i++)jobs.push(["lib","p"+String(i).padStart(3,"0"),{i:i,t:t.slice(i*sz,(i+1)*sz)}])}
+  Object.keys(E.pics||{}).forEach(function(id){var d=E.pics[id];if(d&&d.length<1000000)jobs.push(["blobs",id,{d:d,at:Date.now()}])});
+  var n=0,tot=jobs.length;say("جارٍ النقل 0 / "+tot+" · "+who);
+  try{
+    /* first write alone: shows a permission or network problem at once */
+    var first=jobs.shift();await Promise.race([fs.collection(first[0]).doc(first[1]).set(first[2]),new Promise(function(_,rej){setTimeout(function(){rej({code:"timeout"})},45000)})]);n++;
+    for(var a=0;a<jobs.length;a+=8){await Promise.all(jobs.slice(a,a+8).map(function(j){return fs.collection(j[0]).doc(j[1]).set(j[2])}));n=Math.min(tot,n+8);say("جارٍ النقل "+n+" / "+tot)}
+    if(E.appKey){localStorage.setItem("rd_k",E.appKey);await fs.collection("cfg").doc("k").set({k:E.appKey,at:Date.now()})}
+  }catch(e){var c=(e&&e.code)||String(e);
+    say(c==="permission-denied"?"قاعدة البيانات رفضت الحساب "+who+". ادخل بالبريد الصحيح.":c==="timeout"?"لا ردّ من قاعدة البيانات. تحقق من الإنترنت ثم أعد المحاولة.":"تعذّر النقل: "+c);
+    if(st&&c==="permission-denied"){var b=document.createElement("button");b.textContent="تبديل الحساب";b.style.cssText="font:inherit;margin-top:10px;padding:10px 18px;border:0;border-radius:12px";b.onclick=function(){auth.signOut().then(function(){location.reload()})};st.appendChild(document.createElement("br"));st.appendChild(b)}
+    return}
+  localStorage.setItem("rd_full_imp",String(Date.now()));say("✓ نُقل كل شيء: "+tot+" عنصر.");
   if(!window.__RD_MOUNTED&&window.rdBootGo)setTimeout(window.rdBootGo,600)};
 })();
 /* home-page card in the standalone app */
