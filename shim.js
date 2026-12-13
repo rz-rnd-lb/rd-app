@@ -2,7 +2,7 @@
    Data lives in the owner's own Firebase project; only his Google account can read or write it. */
 (function(){
 "use strict";
-var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="8";window.__RD_PWA=1;
+var CFG=window.RD_FB_CONFIG;window.RD_SHIM_V="9";window.__RD_PWA=1;
 var fb=window.firebase;fb.initializeApp(CFG);
 var auth=fb.auth(),fs=fb.firestore();
 try{fs.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
@@ -107,3 +107,29 @@ window.pwaBox=function(){var u=firebase.auth().currentUser,done=localStorage.get
    '<div class="lbl">الحساب: '+(u?String(u.email||"").replace(/</g,""):"—")+' · <a href="#" onclick="rdSignOut();return false">خروج</a></div>'+
    '<div class="lbl" dir="ltr" style="text-align:right">'+(function(){var P=window.RD_PIC||{};return 'الصور: ظاهرة '+(P.ok||0)+' · غير موجودة '+(P.miss||0)+(P.last?' ('+P.last+')':'')+' · خطأ '+(P.fail||0)+(P.err?' · '+String(P.err).replace(/</g,'').slice(0,80):'')+' · نسخة '+window.RD_SHIM_V})()+'</div>'+
    ('<label class="btn ghost" style="display:block;text-align:center;margin-top:8px">📥 استورد ملف النقل من تطبيق Claude<input type="file" accept=".json,application/json" hidden onchange="rdImportAll(this)"></label><div class="lbl" id="rdimp">'+String(window.RD_IMP||(done?"آخر نقل "+new Date(+done).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")).replace(/</g,"")+'</div>')+'</div>'};
+/* ---------- Google Drive transport for automatic sync (shim 9) ----------
+   Token from the owner's own Google sign-in, Drive scopes; lives about one hour, then one tap renews it. */
+(function(){
+var DS=["https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"];
+var tok=function(){try{var t=JSON.parse(localStorage.getItem("rd_dt")||"null");return t&&t.exp>Date.now()+60000?t.v:""}catch(e){return ""}};
+var api="https://www.googleapis.com/drive/v3/files";
+function req(url,opt){var t=tok();if(!t)return Promise.reject({code:"need_token"});opt=opt||{};opt.headers=Object.assign({Authorization:"Bearer "+t},opt.headers||{});
+  return fetch(url,opt).then(function(r){if(r.status===401){localStorage.removeItem("rd_dt");throw {code:"need_token"}}if(!r.ok)return r.text().then(function(x){throw {code:"drive_"+r.status,message:x.slice(0,120)}});return r})}
+var fid={};
+function folder(name,make){if(fid[name])return Promise.resolve(fid[name]);
+  var q="name = '"+name+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+  return req(api+"?q="+encodeURIComponent(q)+"&fields=files(id,name)&pageSize=5").then(function(r){return r.json()}).then(function(j){var f=(j.files||[])[0];if(f){fid[name]=f.id;return f.id}
+    if(!make)return "";return req(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name,mimeType:"application/vnd.google-apps.folder"})}).then(function(r){return r.json()}).then(function(x){fid[name]=x.id;return x.id})})}
+window.rdDrive={
+  ready:function(){return !!tok()},
+  connect:function(){var u=firebase.auth().currentUser;var p=new firebase.auth.GoogleAuthProvider();DS.forEach(function(s){p.addScope(s)});if(u&&u.email)p.setCustomParameters({login_hint:u.email});
+    var go=u?u.reauthenticateWithPopup(p):firebase.auth().signInWithPopup(p);
+    return go.then(function(res){var c=res&&res.credential;if(!c||!c.accessToken)throw {code:"need_token"};localStorage.setItem("rd_dt",JSON.stringify({v:c.accessToken,exp:Date.now()+55*60000}))}).catch(function(e){alert("تعذّر وصل Drive: "+((e&&e.code)||e));throw e})},
+  put:function(name,text){return folder("RD_sync_pwa",true).then(function(pid){var b="rdsx"+Date.now();
+    var body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:name,parents:[pid],mimeType:"application/json"})+"\r\n--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+text+"\r\n--"+b+"--";
+    return req("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body})})},
+  list:function(){return folder("RD_sync",false).then(function(pid){if(!pid)return [];var q="'"+pid+"' in parents and name contains 'RD_sync_c_' and trashed = false";
+    return req(api+"?q="+encodeURIComponent(q)+"&orderBy=createdTime desc&pageSize=50&fields=files(id,name)").then(function(r){return r.json()}).then(function(j){return j.files||[]})})},
+  get:function(id){return req(api+"/"+id+"?alt=media").then(function(r){return r.text()})}
+};
+})();
