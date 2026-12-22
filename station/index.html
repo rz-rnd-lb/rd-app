@@ -5,38 +5,51 @@
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#6F0A42">
 <link rel="icon" href="icon-192.png">
 <style>
-*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;background:#f6eef2;color:#2a1020;font:20px/1.5 'Noto Naskh Arabic',Tahoma,sans-serif;overflow:hidden}
-input{-webkit-user-select:text;user-select:text;font:inherit;font-size:26px;padding:12px 14px;border:2px solid #c9a3b6;border-radius:12px;width:100%;background:#fff;direction:ltr;text-align:center}
-button{font:inherit;border:0;border-radius:16px;padding:16px 22px;font-weight:700;cursor:pointer}
-.pri{background:#6F0A42;color:#fff;font-size:24px}.pri:disabled{background:#c9b3be;color:#fff}
-.sec{background:#fff;color:#6F0A42;border:2px solid #6F0A42}
+@font-face{font-family:"Naskh";src:url(naskh-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Naskh";src:url(naskh-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{--p:#6F0A42;--p2:#8E0E57;--ink:#2a1020;--mut:#7d6672;--line:#ead9e2;--bg:#f7f1f4;--ok:#0a7a3a;--bad:#b00020}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:21px/1.6 "Naskh","Noto Naskh Arabic",Tahoma,sans-serif;overflow:hidden}
+input{-webkit-user-select:text;user-select:text;font:inherit;font-size:26px;padding:14px 16px;border:2px solid var(--line);border-radius:14px;width:100%;background:#fff;direction:ltr;text-align:center;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus{border-color:var(--p2);box-shadow:0 0 0 4px #8e0e5722}
+label{color:var(--mut);font-size:19px}
+button{font:inherit;border:0;border-radius:16px;padding:16px 24px;font-weight:700;cursor:pointer;transition:transform .08s,box-shadow .15s,background .15s}
+button:active{transform:scale(.97)}
+.pri{background:linear-gradient(180deg,var(--p2),var(--p));color:#fff;font-size:24px;box-shadow:0 6px 16px #6f0a4233}
+.pri:disabled{background:#d8c6cf;color:#fff;box-shadow:none}
+.sec{background:#fff;color:var(--p);border:2px solid var(--line)}
+.sec:hover{border-color:var(--p2)}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
-.top{background:#6F0A42;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18px}
-.top b{font-size:22px}
-.main{flex:1;overflow:auto;padding:18px}
-.card{background:#fff;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 2px 8px #6f0a4218}
-.sname{font-size:30px;font-weight:700;color:#6F0A42;margin:0 0 6px}
-.do{margin:0;padding-inline-start:26px;font-size:22px}.do li{margin:6px 0}
-table{width:100%;border-collapse:collapse;font-size:26px}td{padding:8px 10px;border-bottom:1px solid #eee}
-td.c{font-weight:700;color:#6F0A42;width:30%}td.q{text-align:left;font-weight:700}
-.timer{font-size:64px;font-weight:700;text-align:center;direction:ltr;letter-spacing:2px}
-.timer.over{color:#b00020}
-.al{font-size:18px;color:#555}.al .f{color:#0a7a3a}
-.fld{margin:12px 0}.fld label{display:block;font-size:20px;margin-bottom:6px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:#fff;border:2px solid #c9a3b6;color:#2a1020;font-weight:400;padding:10px 16px;font-size:20px}
-.chips button.on{background:#6F0A42;color:#fff;border-color:#6F0A42}
-.req{color:#b00020}
-.bar{padding:14px 18px;background:#fff;border-top:1px solid #e3cfd9;display:flex;gap:12px}
+.top{background:linear-gradient(90deg,var(--p),var(--p2));color:#fff;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px;box-shadow:0 2px 10px #0002}
+.top b{font-size:23px;letter-spacing:.5px}
+.top .sec{background:#ffffff1f;color:#fff;border:1.5px solid #ffffff66}
+.main{flex:1;overflow:auto;padding:22px;max-width:980px;width:100%;margin:0 auto}
+.card{background:#fff;border-radius:22px;padding:22px 26px;margin-bottom:18px;box-shadow:0 1px 2px #6f0a4214,0 8px 24px #6f0a4212;border:1px solid #f0e4ea}
+.sname{font-size:32px;font-weight:700;color:var(--p);margin:0 0 10px;line-height:1.4}
+.do{margin:0;padding-inline-start:28px;font-size:23px}.do li{margin:8px 0}.do li::marker{color:var(--p2);font-weight:700}
+table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:27px}
+td{padding:10px 16px;background:#faf5f8}td:first-child{border-radius:0 12px 12px 0}td:last-child{border-radius:12px 0 0 12px}
+td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}td.q{text-align:left;font-weight:700}
+.timer{font-size:72px;font-weight:700;text-align:center;direction:ltr;letter-spacing:3px;font-family:Arial,sans-serif;color:var(--p)}
+.timer.over{color:var(--bad)}
+.al{font-size:19px;color:var(--mut)}.al .f{color:var(--ok)}
+.fld{margin:16px 0}.fld label{display:block;font-size:20px;margin-bottom:8px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:10px}.chips button{background:#fff;border:2px solid var(--line);color:var(--ink);font-weight:400;padding:12px 20px;font-size:21px;border-radius:40px}
+.chips button.on{background:var(--p);color:#fff;border-color:var(--p);font-weight:700}
+.req{color:var(--bad)}
+.bar{padding:16px 22px;background:#fffffff2;border-top:1px solid var(--line);display:flex;gap:14px;box-shadow:0 -4px 16px #6f0a420d}
 .bar button{flex:1}
-.ctr{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px;text-align:center;padding:24px}
-.msg{font-size:18px;color:#6F0A42;min-height:28px}
+.ctr{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;gap:18px;text-align:center;padding:28px;overflow:auto}
+.ctr>img{box-shadow:0 10px 30px #6f0a4233}
+.msg{font-size:19px;color:var(--bad);min-height:30px}
+#ov{position:fixed;inset:0;background:#2a102099;backdrop-filter:blur(3px);z-index:60;display:none;align-items:center;justify-content:center}
+#ov .box{background:#fff;border-radius:24px;padding:30px;max-width:580px;width:90%;text-align:center;box-shadow:0 20px 60px #0004}
+#ov .box p{font-size:25px}
+.net{font-size:15px;padding:3px 12px;border-radius:20px;background:#ffffff26}
+.photo img{max-width:160px;border-radius:12px;margin:6px}
+#ln button{min-width:200px;padding:18px 26px;font-size:24px;border-radius:18px;box-shadow:0 4px 14px #6f0a4214}
+input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-security:none}
 #wm{position:fixed;left:0;top:0;pointer-events:none;z-index:50;font-size:26px;font-weight:700;color:#6F0A42;opacity:.13;white-space:nowrap;direction:ltr;transition:transform 6s linear}
-#ov{position:fixed;inset:0;background:#0008;z-index:60;display:none;align-items:center;justify-content:center}
-#ov .box{background:#fff;border-radius:20px;padding:26px;max-width:560px;width:90%;text-align:center}
-#ov .box p{font-size:24px}
-.net{font-size:14px;padding:2px 10px;border-radius:10px;background:#ffffff26}
-.photo img{max-width:160px;border-radius:10px;margin:6px}
 </style></head><body>
 <div id="app"></div><div id="wm"></div><div id="ov"><div class="box" id="ovb"></div></div>
 <script src="config.js"></script><script src="fb.js"></script>
@@ -44,7 +57,7 @@ td.c{font-weight:700;color:#6F0A42;width:30%}td.q{text-align:left;font-weight:70
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.3",BUILD="1797939601";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.4",BUILD="1797943323";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -74,11 +87,11 @@ function ask(html,yes,no,cb){$("ovb").innerHTML=html+'<div style="display:flex;g
 
 /* ---------- device setup (owner password, once) ---------- */
 function box(inner){return'<div class="ctr"><img src="icon-192.png" style="width:110px;border-radius:24px;background:#fff">'+
-  '<div style="font-size:30px;font-weight:700;color:#6F0A42" id="ttl">محطة العمل</div>'+inner+'<div style="font-size:13px;color:#999">'+VER+' · <a href="#" onclick="goUpd();return false" style="color:#6F0A42">تحديث التطبيق</a></div></div>'}
+  '<div style="font-size:36px;font-weight:700;color:#6F0A42;line-height:1.2" id="ttl">محطة العمل</div><div style="font-size:16px;color:#7d6672;margin-top:-10px">Global Foods · R&amp;D</div>'+inner+'<div style="font-size:13px;color:#999">'+VER+' · <a href="#" onclick="goUpd();return false" style="color:#6F0A42">تحديث التطبيق</a></div></div>'}
 var W380='style="width:380px;max-width:90%"';
 function setup(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
   $("app").innerHTML=box('<div style="font-size:20px">تجهيز الجهاز (للمسؤول فقط)</div>'+
-   '<div '+W380+'><label>كلمة سرّ الجهاز</label><input id="dp" type="password" autocomplete="off"></div>'+
+   '<div '+W380+'><label>كلمة سرّ الجهاز</label><input id="dp" type="text" data-pw="1" spellcheck="false" autocapitalize="off" autocomplete="off"></div>'+
    '<button class="pri" id="dg" '+W380+'>تسجيل الجهاز</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
   $("dg").onclick=function(){var p=$("dp").value;if(!p){return}$("lm").textContent="…";
     auth.signInWithEmailAndPassword(EMAIL,p).then(function(){login()}).catch(function(e){
@@ -88,7 +101,7 @@ function setup(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
 var taps=[],pick=null;
 function login(msg){if(!auth.currentUser)return setup(msg);S.worker="";S.wid="";pick=null;sessionStorage.removeItem("st_w");wm();
   $("app").innerHTML=box('<div style="font-size:20px">اختر اسمك</div><div id="ln" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:90%">…</div>'+
-   '<div id="lpb" style="display:none;width:380px;max-width:90%"><label id="lpl">الرمز السرّي</label><input id="lp" type="password" inputmode="numeric" autocomplete="off">'+
+   '<div id="lpb" style="display:none;width:380px;max-width:90%"><label id="lpl">الرمز السرّي</label><input id="lp" type="text" data-pw="1" spellcheck="false" autocapitalize="off" inputmode="numeric" autocomplete="off">'+
    '<button class="pri" id="lg" style="width:100%;margin-top:12px">دخول</button></div><div class="msg" id="lm">'+esc(msg||"")+'</div>');
   $("ttl").onclick=function(){var n=Date.now();taps=taps.filter(function(t){return n-t<3000});taps.push(n);if(taps.length>=5){taps=[];admin()}};
   var c=fs.collection("st_emp");c.get().catch(function(){return c.get({source:"cache"})}).then(function(q){var L=[];
@@ -106,9 +119,9 @@ function login(msg){if(!auth.currentUser)return setup(msg);S.worker="";S.wid="";
 
 /* ---------- hidden admin: 5 taps on the title, device password ---------- */
 function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدارة الجهاز</div>'+
-   '<div '+W380+'><label>كلمة سرّ الجهاز الحالية</label><input id="ap" type="password" autocomplete="off"></div>'+
-   '<div '+W380+'><label>كلمة سرّ جديدة (8 أحرف أو أكثر)</label><input id="an" type="password" autocomplete="off"></div>'+
-   '<div '+W380+'><label>أعد كتابة الجديدة</label><input id="an2" type="password" autocomplete="off"></div>'+
+   '<div '+W380+'><label>كلمة سرّ الجهاز الحالية</label><input id="ap" type="text" data-pw="1" spellcheck="false" autocapitalize="off" autocomplete="off"></div>'+
+   '<div '+W380+'><label>كلمة سرّ جديدة (8 أحرف أو أكثر)</label><input id="an" type="text" data-pw="1" spellcheck="false" autocapitalize="off" autocomplete="off"></div>'+
+   '<div '+W380+'><label>أعد كتابة الجديدة</label><input id="an2" type="text" data-pw="1" spellcheck="false" autocapitalize="off" autocomplete="off"></div>'+
    '<button class="pri" id="ac" '+W380+'>تغيير كلمة سرّ الجهاز</button>'+
    '<button class="sec" id="ao" '+W380+'>إلغاء تسجيل الجهاز</button>'+
    '<button class="sec" id="ab" '+W380+'>رجوع</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
@@ -204,8 +217,8 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 /* ---------- show/hide button beside every password box ---------- */
 function eye(i){if(i.dataset.eye)return;i.dataset.eye=1;var w=document.createElement("div");w.style.cssText="display:flex;gap:8px;align-items:center";i.parentNode.insertBefore(w,i);w.appendChild(i);i.style.flex="1";
   var b=document.createElement("button");b.type="button";b.className="sec";b.style.cssText="padding:10px 14px;font-size:17px;white-space:nowrap";b.textContent="إظهار";
-  b.onclick=function(){var h=i.type==="password";i.type=h?"text":"password";b.textContent=h?"إخفاء":"إظهار";i.focus()};w.appendChild(b)}
-new MutationObserver(function(){Array.prototype.forEach.call(document.querySelectorAll('input[type="password"]'),eye)}).observe(document.getElementById("app"),{childList:true,subtree:true});
+  b.onclick=function(){var h=i.dataset.pw!=="0";i.dataset.pw=h?"0":"1";b.textContent=h?"إخفاء":"إظهار";i.focus()};w.appendChild(b)}
+new MutationObserver(function(){Array.prototype.forEach.call(document.querySelectorAll('input[data-pw]'),eye)}).observe(document.getElementById("app"),{childList:true,subtree:true});
 function dig(t){return String(t||"").replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0})}
 /* ---------- update: check for a newer version; one button reloads it (no keyboard needed) ---------- */
 function upd(){if(document.getElementById("upb"))return;var b=document.createElement("button");b.id="upb";b.className="pri";
