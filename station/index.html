@@ -44,12 +44,13 @@ td.c{font-weight:700;color:#6F0A42;width:30%}td.q{text-align:left;font-weight:70
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.1";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.2",BUILD="1797937972";
 var fb=window.firebase;fb.initializeApp(window.RD_FB_CONFIG);
 var auth=fb.auth(),fs=fb.firestore();
 try{fs.enablePersistence().catch(function(){})}catch(e){}
 auth.setPersistence(fb.auth.Auth.Persistence.LOCAL).catch(function(){});
-var S={u:null,worker:sessionStorage.getItem("st_w")||"",job:null,done:{},cur:null,run:null,vals:{},net:navigator.onLine};
+var S0=(function(){try{var x=JSON.parse(sessionStorage.getItem("st_w")||"null");return x&&x.n?x:{n:"",id:""}}catch(e){return{n:"",id:""}}})();
+var S={u:null,worker:S0.n,wid:S0.id,job:null,done:{},cur:null,run:null,vals:{},net:navigator.onLine};
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function dec(d){if(d&&typeof d.__j==="string"){try{return JSON.parse(d.__j)}catch(e){return null}}return d}
@@ -72,7 +73,7 @@ function ask(html,yes,no,cb){$("ovb").innerHTML=html+'<div style="display:flex;g
 
 /* ---------- device setup (owner password, once) ---------- */
 function box(inner){return'<div class="ctr"><img src="icon-192.png" style="width:110px;border-radius:24px;background:#fff">'+
-  '<div style="font-size:30px;font-weight:700;color:#6F0A42" id="ttl">محطة العمل</div>'+inner+'<div style="font-size:13px;color:#999">'+VER+'</div></div>'}
+  '<div style="font-size:30px;font-weight:700;color:#6F0A42" id="ttl">محطة العمل</div>'+inner+'<div style="font-size:13px;color:#999">'+VER+' · <a href="#" onclick="goUpd();return false" style="color:#6F0A42">تحديث التطبيق</a></div></div>'}
 var W380='style="width:380px;max-width:90%"';
 function setup(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
   $("app").innerHTML=box('<div style="font-size:20px">تجهيز الجهاز (للمسؤول فقط)</div>'+
@@ -82,21 +83,25 @@ function setup(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
     auth.signInWithEmailAndPassword(EMAIL,p).then(function(){login()}).catch(function(e){
       $("lm").textContent=e&&e.code==="auth/network-request-failed"?"لا يوجد اتصال بالإنترنت":"كلمة السرّ غير صحيحة"})}}
 
-/* ---------- employee login: code + personal PIN (list kept by the owner in st_emp) ---------- */
-var taps=[];
-function login(msg){if(!auth.currentUser)return setup(msg);S.worker="";sessionStorage.removeItem("st_w");wm();
-  $("app").innerHTML=box('<div '+W380+'><label>رمز الموظف</label><input id="lw" autocomplete="off" maxlength="8" style="text-transform:uppercase"></div>'+
-   '<div '+W380+'><label>الرمز السرّي</label><input id="lp" type="password" inputmode="numeric" autocomplete="off"></div>'+
-   '<button class="pri" id="lg" '+W380+'>دخول</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
+/* ---------- employee login: tap your name + personal PIN (list kept by the owner in st_emp) ---------- */
+var taps=[],pick=null;
+function login(msg){if(!auth.currentUser)return setup(msg);S.worker="";S.wid="";pick=null;sessionStorage.removeItem("st_w");wm();
+  $("app").innerHTML=box('<div style="font-size:20px">اختر اسمك</div><div id="ln" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:90%">…</div>'+
+   '<div id="lpb" style="display:none;width:380px;max-width:90%"><label id="lpl">الرمز السرّي</label><input id="lp" type="password" inputmode="numeric" autocomplete="off">'+
+   '<button class="pri" id="lg" style="width:100%;margin-top:12px">دخول</button></div><div class="msg" id="lm">'+esc(msg||"")+'</div>');
   $("ttl").onclick=function(){var n=Date.now();taps=taps.filter(function(t){return n-t<3000});taps.push(n);if(taps.length>=5){taps=[];admin()}};
-  $("lg").onclick=function(){var w=$("lw").value.trim().toUpperCase(),p=$("lp").value;
-    if(!/^[A-Z0-9]{2,8}$/.test(w)){$("lm").textContent="اكتب رمز الموظف";return}
-    if(!p){$("lm").textContent="اكتب الرمز السرّي";return}
-    $("lm").textContent="…";var r=fs.collection("st_emp").doc(w);
-    r.get().catch(function(){return r.get({source:"cache"})}).then(function(d){var e=d&&d.exists?dec(d.data()):null;
-      if(!e||e.off){$("lm").textContent="الرمز أو الرمز السرّي غير صحيح";return}
-      return sha((e.s||"")+"|"+p).then(function(h){if(h!==e.h){$("lm").textContent="الرمز أو الرمز السرّي غير صحيح";return}
-        S.worker=w;sessionStorage.setItem("st_w",w);wm();start()})}).catch(function(){$("lm").textContent="تعذّر التحقق، حاول مرة أخرى"})}}
+  var c=fs.collection("st_emp");c.get().catch(function(){return c.get({source:"cache"})}).then(function(q){var L=[];
+    q.forEach(function(d){var e=dec(d.data());if(e&&!e.off&&e.h)L.push({id:d.id,e:e})});
+    L.sort(function(a,b){return String(a.e.name||a.id).localeCompare(String(b.e.name||b.id),"ar")});
+    if(!$("ln"))return;if(!L.length){$("ln").textContent="لا يوجد موظفون بعد";return}
+    $("ln").innerHTML=L.map(function(x,k){return'<button class="sec" data-k="'+k+'" style="min-width:160px;font-size:22px">'+esc(x.e.name||x.id)+'</button>'}).join("");
+    Array.prototype.forEach.call($("ln").querySelectorAll("button"),function(b){b.onclick=function(){pick=L[+b.dataset.k];
+      Array.prototype.forEach.call($("ln").querySelectorAll("button"),function(o){o.className=o===b?"pri":"sec"});
+      $("lpl").textContent="الرمز السرّي · "+(pick.e.name||pick.id);$("lpb").style.display="block";$("lp").value="";$("lp").focus();$("lm").textContent=""}})
+  }).catch(function(){if($("ln"))$("ln").textContent="تعذّر تحميل الأسماء، تأكد من الإنترنت"});
+  $("lg").onclick=function(){var p=$("lp").value;if(!pick){$("lm").textContent="اختر اسمك أولاً";return}if(!p){$("lm").textContent="اكتب الرمز السرّي";return}
+    var x=pick;$("lm").textContent="…";sha((x.e.s||"")+"|"+p).then(function(h){if(h!==x.e.h){$("lm").textContent="الرمز السرّي غير صحيح";$("lp").value="";return}
+      S.worker=x.e.name||x.id;S.wid=x.id;sessionStorage.setItem("st_w",JSON.stringify({n:S.worker,id:S.wid}));wm();start()})}}
 
 /* ---------- hidden admin: 5 taps on the title, device password ---------- */
 function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدارة الجهاز</div>'+
@@ -178,7 +183,7 @@ function shot(cb){var i=document.createElement("input");i.type="file";i.accept="
   i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var img=new Image();img.onload=function(){var W=800,sc=Math.min(1,W/Math.max(img.width,img.height)),c=document.createElement("canvas");
     c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);cb(c.toDataURL("image/jpeg",.6))};img.src=URL.createObjectURL(f)};i.click()}
 function finish(s,R){var c=S.cur,end=Date.now();
-  var rec={job:S.job._id,code:S.job.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
+  var rec={job:S.job._id,code:S.job.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
   fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(rec),at:end}).catch(function(){});
   S.done[R.key]=1;saveDone();S.run=null;saveRun();render()}
 
@@ -193,6 +198,17 @@ setInterval(tick,1000);
 
 /* ---------- start ---------- */
 loadDone();loadRun();
-var booted=false;auth.onAuthStateChanged(function(u){S.u=u;if(!u){setup();return}if(S.worker)start();else if(!booted||!$("lw"))login();booted=true});
+var booted=false;auth.onAuthStateChanged(function(u){S.u=u;if(!u){setup();return}if(S.worker)start();else if(!booted||!$("ln"))login();booted=true});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+/* ---------- update: check for a newer version; one button reloads it (no keyboard needed) ---------- */
+function upd(){if(document.getElementById("upb"))return;var b=document.createElement("button");b.id="upb";b.className="pri";
+  b.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;font-size:22px;padding:14px 28px;box-shadow:0 4px 16px #0004";
+  b.textContent="يوجد تحديث للتطبيق · اضغط هنا";b.onclick=goUpd;document.body.appendChild(b)}
+function goUpd(){var b=document.getElementById("upb");if(b)b.textContent="… جاري التحديث";
+  var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));
+  if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));
+  Promise.all(p).catch(function(){}).then(function(){location.replace(location.pathname+"?u="+Date.now())})}
+function chkUpd(){if(!navigator.onLine)return;fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=String(v||"").trim();if(v&&v!==BUILD)upd()}).catch(function(){})}
+setTimeout(chkUpd,3000);setInterval(chkUpd,120000);window.addEventListener("online",chkUpd);
+if(/[?&]u=/.test(location.search))history.replaceState(null,"",location.pathname);
 </script></body></html>
