@@ -37,6 +37,7 @@ td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;lette
 .chips{display:flex;flex-wrap:wrap;gap:10px}.chips button{background:#fff;border:2px solid var(--line);color:var(--ink);font-weight:400;padding:12px 20px;font-size:21px;border-radius:40px}
 .chips button.on{background:var(--p);color:#fff;border-color:var(--p);font-weight:700}
 .req{color:var(--bad)}
+.hint{font-size:17px;color:var(--mut);margin:-4px 0 8px}
 .bar{padding:16px 22px;background:#fffffff2;border-top:1px solid var(--line);display:flex;gap:14px;box-shadow:0 -4px 16px #6f0a420d}
 .bar button{flex:1}
 .ctr{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;gap:18px;text-align:center;padding:28px;overflow:auto}
@@ -57,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.5",BUILD="1797943658";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1797947262";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -177,7 +178,7 @@ function render(){if(!S.worker)return;
   $("app").innerHTML=h+'</div>';top_()}
 function fmt(sec){var n=sec<0,a=Math.abs(sec),m=Math.floor(a/60),x=a%60;return(n?"+":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
 function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
-  var v=R.v[f.id],h='<div class="fld"><label>'+esc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>';
+  var v=R.v[f.id],h='<div class="fld"><label>'+esc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
   if(f.type==="one"||f.type==="many")h+='<div class="chips">'+(f.opts||[]).map(function(o){var on=f.type==="one"?v===o:(v||[]).indexOf(o)>=0;return'<button data-f="'+esc(f.id)+'" data-o="'+esc(o)+'" class="'+(on?"on":"")+'">'+esc(o)+'</button>'}).join("")+'</div>';
   else if(f.type==="photo")h+='<div class="photo">'+(v||[]).map(function(p){return'<img src="'+p+'">'}).join("")+'</div><button class="sec" data-ph="'+esc(f.id)+'">📷 صورة</button>';
   else h+='<input data-in="'+esc(f.id)+'" '+(f.type==="num"?'inputmode="decimal"':'')+' value="'+esc(v==null?"":v)+'">';
@@ -185,7 +186,7 @@ function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
 function ready(s,R){if(s.dur&&!R.go)return false;
   return(s.fields||[]).every(function(f){if(!f.req)return true;var v=R.v[f.id];return v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)})}
 function bind(s,R){
-  document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=e.value.trim();saveRun();var b=$("bok");if(b)b.disabled=!ready(s,R)}});
+  document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=dig(e.value).trim();saveRun();var b=$("bok");if(b)b.disabled=!ready(s,R)}});
   document.querySelectorAll("[data-o]").forEach(function(e){e.onclick=function(){var f=(s.fields||[]).find(function(x){return x.id===e.dataset.f});
     if(f.type==="one")R.v[f.id]=R.v[f.id]===e.dataset.o?"":e.dataset.o;else{var a=R.v[f.id]||[],i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);R.v[f.id]=a}
     saveRun();render()}});
