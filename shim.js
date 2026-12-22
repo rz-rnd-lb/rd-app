@@ -21,7 +21,7 @@ function loginBox(show,msg){var o=document.getElementById("rdlogin");
     auth.signInWithPopup(p).catch(function(e){if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))return auth.signInWithRedirect(p);var m=document.getElementById("rdlm");if(m)m.textContent="تعذّر الدخول: "+(e.code||e.message)})}}
 auth.getRedirectResult().catch(function(e){loginBox(true,"تعذّر الدخول: "+(e.code||e.message))});
 var signedOnce=false;
-auth.onAuthStateChanged(function(u){if(u){signedOnce=true;loginBox(false);readyFn(dbApi)}
+auth.onAuthStateChanged(function(u){if(u&&/@rd-station\.local$/i.test(String(u.email||""))){auth.signOut();return}if(u){signedOnce=true;loginBox(false);readyFn(dbApi)}
   else{var go=function(){if(document.body)loginBox(true);else setTimeout(go,50)};go()}});
 window.rdSignOut=function(){auth.signOut()};
 
