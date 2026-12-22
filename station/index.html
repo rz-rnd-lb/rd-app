@@ -57,7 +57,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.4",BUILD="1797943323";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.5",BUILD="1797943658";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -137,7 +137,7 @@ var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
     q.docs.forEach(function(d){var j=dec(d.data());if(!j||j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
-    S.job=best;render()},function(){render()});
+    S.qerr="";S.qn=q.docs.length;S.job=best;render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
     q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job)dn[j.job+"#"+j.i]=1});
     Object.keys(dn).forEach(function(k){S.done[k]=1});render()},function(){});
@@ -156,7 +156,7 @@ function top_(){var t=$("top");if(!t)return;
   var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج الموظف "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
 function render(){if(!S.worker)return;
   var c=curStep(),h='<div class="top" id="top"></div><div class="main">';
-  if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div></div>'}
+  if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
   else if(!c){h+='<div class="ctr"><div style="font-size:30px;font-weight:700;color:#0a7a3a">انتهت كل الخطوات ✓</div><div style="font-size:18px;color:#777">شكراً</div></div>'}
   else{var s=c.s,key=S.job._id+"#"+c.i;
     if(!S.run||S.run.key!==key){S.run={key:key,go:null,sh:Date.now(),v:{},fa:[]};saveRun()}
