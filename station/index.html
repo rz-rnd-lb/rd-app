@@ -44,7 +44,7 @@ td.c{font-weight:700;color:#6F0A42;width:30%}td.q{text-align:left;font-weight:70
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.0";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.1";
 var fb=window.firebase;fb.initializeApp(window.RD_FB_CONFIG);
 var auth=fb.auth(),fs=fb.firestore();
 try{fs.enablePersistence().catch(function(){})}catch(e){}
@@ -70,25 +70,48 @@ setInterval(wm,6000);
 function ask(html,yes,no,cb){$("ovb").innerHTML=html+'<div style="display:flex;gap:12px;margin-top:18px"><button class="pri" id="oy">'+yes+'</button>'+(no?'<button class="sec" id="on">'+no+'</button>':'')+'</div>';
   $("ov").style.display="flex";$("oy").onclick=function(){$("ov").style.display="none";cb(true)};if(no)$("on").onclick=function(){$("ov").style.display="none";cb(false)}}
 
-/* ---------- login: worker code + password ---------- */
-function login(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
-  $("app").innerHTML='<div class="ctr"><img src="icon-192.png" style="width:110px;border-radius:24px;background:#fff">'+
-   '<div style="font-size:30px;font-weight:700;color:#6F0A42">محطة العمل</div>'+
-   '<div style="width:380px;max-width:90%"><label>رمز العامل</label><input id="lw" autocomplete="off" maxlength="8" style="text-transform:uppercase"></div>'+
-   '<div style="width:380px;max-width:90%"><label>كلمة السرّ</label><input id="lp" type="password" autocomplete="off"></div>'+
-   '<button class="pri" id="lg" style="width:380px;max-width:90%">دخول</button><div class="msg" id="lm">'+esc(msg||"")+'</div>'+
-   '<div style="font-size:13px;color:#999">'+VER+'</div></div>';
+/* ---------- device setup (owner password, once) ---------- */
+function box(inner){return'<div class="ctr"><img src="icon-192.png" style="width:110px;border-radius:24px;background:#fff">'+
+  '<div style="font-size:30px;font-weight:700;color:#6F0A42" id="ttl">محطة العمل</div>'+inner+'<div style="font-size:13px;color:#999">'+VER+'</div></div>'}
+var W380='style="width:380px;max-width:90%"';
+function setup(msg){S.worker="";sessionStorage.removeItem("st_w");wm();
+  $("app").innerHTML=box('<div style="font-size:20px">تجهيز الجهاز (للمسؤول فقط)</div>'+
+   '<div '+W380+'><label>كلمة سرّ الجهاز</label><input id="dp" type="password" autocomplete="off"></div>'+
+   '<button class="pri" id="dg" '+W380+'>تسجيل الجهاز</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
+  $("dg").onclick=function(){var p=$("dp").value;if(!p){return}$("lm").textContent="…";
+    auth.signInWithEmailAndPassword(EMAIL,p).then(function(){login()}).catch(function(e){
+      $("lm").textContent=e&&e.code==="auth/network-request-failed"?"لا يوجد اتصال بالإنترنت":"كلمة السرّ غير صحيحة"})}}
+
+/* ---------- employee login: code + personal PIN (list kept by the owner in st_emp) ---------- */
+var taps=[];
+function login(msg){if(!auth.currentUser)return setup(msg);S.worker="";sessionStorage.removeItem("st_w");wm();
+  $("app").innerHTML=box('<div '+W380+'><label>رمز الموظف</label><input id="lw" autocomplete="off" maxlength="8" style="text-transform:uppercase"></div>'+
+   '<div '+W380+'><label>الرمز السرّي</label><input id="lp" type="password" inputmode="numeric" autocomplete="off"></div>'+
+   '<button class="pri" id="lg" '+W380+'>دخول</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
+  $("ttl").onclick=function(){var n=Date.now();taps=taps.filter(function(t){return n-t<3000});taps.push(n);if(taps.length>=5){taps=[];admin()}};
   $("lg").onclick=function(){var w=$("lw").value.trim().toUpperCase(),p=$("lp").value;
-    if(!/^[A-Z0-9]{2,8}$/.test(w)){$("lm").textContent="اكتب رمز العامل (حروف وأرقام)";return}
-    if(p.length<6){$("lm").textContent="اكتب كلمة السرّ";return}
-    $("lm").textContent="…";
-    sha(p+"|st").then(function(h){
-      var ok=function(){localStorage.setItem("st_ph",h);S.worker=w;sessionStorage.setItem("st_w",w);wm();start()};
-      if(navigator.onLine)auth.signInWithEmailAndPassword(EMAIL,p).then(ok).catch(function(e){
-        if(e&&e.code==="auth/network-request-failed"&&auth.currentUser&&localStorage.getItem("st_ph")===h)return ok();
-        $("lm").textContent="كلمة السرّ غير صحيحة"});
-      else if(auth.currentUser&&localStorage.getItem("st_ph")===h)ok();
-      else $("lm").textContent="لا يوجد اتصال بالإنترنت لأول دخول"})}}
+    if(!/^[A-Z0-9]{2,8}$/.test(w)){$("lm").textContent="اكتب رمز الموظف";return}
+    if(!p){$("lm").textContent="اكتب الرمز السرّي";return}
+    $("lm").textContent="…";var r=fs.collection("st_emp").doc(w);
+    r.get().catch(function(){return r.get({source:"cache"})}).then(function(d){var e=d&&d.exists?dec(d.data()):null;
+      if(!e||e.off){$("lm").textContent="الرمز أو الرمز السرّي غير صحيح";return}
+      return sha((e.s||"")+"|"+p).then(function(h){if(h!==e.h){$("lm").textContent="الرمز أو الرمز السرّي غير صحيح";return}
+        S.worker=w;sessionStorage.setItem("st_w",w);wm();start()})}).catch(function(){$("lm").textContent="تعذّر التحقق، حاول مرة أخرى"})}}
+
+/* ---------- hidden admin: 5 taps on the title, device password ---------- */
+function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدارة الجهاز</div>'+
+   '<div '+W380+'><label>كلمة سرّ الجهاز الحالية</label><input id="ap" type="password" autocomplete="off"></div>'+
+   '<div '+W380+'><label>كلمة سرّ جديدة (8 أحرف أو أكثر)</label><input id="an" type="password" autocomplete="off"></div>'+
+   '<div '+W380+'><label>أعد كتابة الجديدة</label><input id="an2" type="password" autocomplete="off"></div>'+
+   '<button class="pri" id="ac" '+W380+'>تغيير كلمة سرّ الجهاز</button>'+
+   '<button class="sec" id="ao" '+W380+'>إلغاء تسجيل الجهاز</button>'+
+   '<button class="sec" id="ab" '+W380+'>رجوع</button><div class="msg" id="lm">'+esc(msg||"")+'</div>');
+  $("ab").onclick=function(){login()};
+  var re=function(){var u=auth.currentUser;if(!u)return Promise.reject({code:"none"});return u.reauthenticateWithCredential(fb.auth.EmailAuthProvider.credential(EMAIL,$("ap").value)).then(function(){return u})};
+  var err=function(e){$("lm").textContent=e&&e.code==="auth/network-request-failed"?"لا يوجد اتصال بالإنترنت":(e&&e.code==="auth/weak-password"?"كلمة السرّ الجديدة ضعيفة":"كلمة السرّ الحالية غير صحيحة")};
+  $("ac").onclick=function(){var n=$("an").value;if(n.length<8){$("lm").textContent="الجديدة 8 أحرف أو أكثر";return}if(n!==$("an2").value){$("lm").textContent="الجديدتان غير متطابقتين";return}
+    $("lm").textContent="…";re().then(function(u){return u.updatePassword(n)}).then(function(){$("an").value=$("an2").value=$("ap").value="";$("lm").textContent="تم تغيير كلمة سرّ الجهاز ✓"}).catch(err)};
+  $("ao").onclick=function(){$("lm").textContent="…";re().then(function(){return auth.signOut()}).then(function(){setup("تم إلغاء تسجيل الجهاز")}).catch(err)}}
 
 /* ---------- data ---------- */
 var unq=null,unin=null;
@@ -110,8 +133,8 @@ function curStep(){var j=S.job;if(!j||!j.steps)return null;
 
 /* ---------- screen ---------- */
 function top_(){var t=$("top");if(!t)return;
-  t.innerHTML='<span><b>'+esc(S.job?S.job.code:"")+'</b></span><span>'+esc(S.worker)+'</span><span class="net">'+(S.net?"متصل":"بلا اتصال · يُحفظ ويُرسل لاحقاً")+'</span>';
-  var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج العامل "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
+  t.innerHTML='<span><b>'+esc(S.job?S.job.code:"")+'</b></span><span>'+esc(S.worker)+' <button class="sec" id="blo" style="padding:4px 12px;font-size:15px">خروج</button></span><span class="net">'+(S.net?"متصل":"بلا اتصال · يُحفظ ويُرسل لاحقاً")+'</span>';
+  var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج الموظف "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
 function render(){if(!S.worker)return;
   var c=curStep(),h='<div class="top" id="top"></div><div class="main">';
   if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div></div>'}
@@ -170,7 +193,6 @@ setInterval(tick,1000);
 
 /* ---------- start ---------- */
 loadDone();loadRun();
-auth.onAuthStateChanged(function(u){S.u=u;if(!u){if(S.worker||!$("lw"))login();return}if(S.worker)start()});
-if(!S.worker&&!$("lw"))login();
+var booted=false;auth.onAuthStateChanged(function(u){S.u=u;if(!u){setup();return}if(S.worker)start();else if(!booted||!$("lw"))login();booted=true});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 </script></body></html>
