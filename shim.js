@@ -39,7 +39,7 @@ function docApi(c,id){var r=fs.collection(c).doc(id);
     onSnapshot:function(a,b){return r.onSnapshot(function(x){a(wDoc(x))},b)}}}
 function colApi(c){var q=fs.collection(c);return{doc:function(id){return docApi(c,id)},
   onSnapshot:function(a,b){return q.onSnapshot({includeMetadataChanges:false},function(x){a(wQ(x))},b)},
-  get:function(){return q.get().then(wQ)}}}
+  get:function(o){return q.get(o).then(wQ)}}}
 function clean(o){return JSON.parse(JSON.stringify(o===undefined?null:o))}
 var dbApi={collection:colApi};
 
