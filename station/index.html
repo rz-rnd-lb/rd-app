@@ -29,7 +29,7 @@ button:active{transform:scale(.97)}
 .do{margin:0;padding-inline-start:28px;font-size:23px}.do li{margin:8px 0}.do li::marker{color:var(--p2);font-weight:700}
 table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:27px}
 td{padding:10px 16px;background:#faf5f8}td:first-child{border-radius:0 12px 12px 0}td:last-child{border-radius:12px 0 0 12px}
-td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.mn{display:block;font-family:inherit;letter-spacing:0;color:#333;font-weight:400;font-size:.9em;margin-top:2px}tr.mt.on .mn{display:block}td.q{text-align:left;font-weight:700}
+td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}.wt{border:2px solid var(--p);text-align:center}.wtl{font-weight:700;font-size:20px}.wtn{font-size:44px;font-weight:700;color:var(--p)}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.mn{display:block;font-family:inherit;letter-spacing:0;color:#333;font-weight:400;font-size:.9em;margin-top:2px}tr.mt.on .mn{display:block}td.q{text-align:left;font-weight:700}
 .timer{font-size:72px;font-weight:700;text-align:center;direction:ltr;letter-spacing:3px;font-family:Arial,sans-serif;color:var(--p)}
 .timer.over{color:var(--bad)}
 .al{font-size:19px;color:var(--mut)}.al .f{color:var(--ok)}
@@ -58,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1798024843";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1798025119";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -140,7 +140,7 @@ function start(){if(unq)unq();if(unin)unin();
     q.docs.forEach(function(d){var j=dec(d.data());if(!j||j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
     S.qerr="";S.qn=q.docs.length;S.job=best;render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job)dn[j.job+"#"+j.i]=1});
+    S.vals={};q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job){dn[j.job+"#"+j.i]=1;var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
     Object.keys(dn).forEach(function(k){S.done[k]=1});render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
@@ -165,6 +165,9 @@ function render(){if(!S.worker)return;
     h+='<div class="card"><div class="sname">'+esc(s.name)+'</div>';
     if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ol>';
     h+='</div>';
+    if(s.sid==="weigh"&&S.job.wt){var W=S.job.wt,V=(S.vals||{})[S.job._id]||{},num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
+      var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
+      h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
     if(s.mats&&s.mats.length)h+='<div class="card"><table>'+s.mats.map(function(m){return'<tr><td class="c"><span class="mc">'+esc(m[0])+'</span>'+(m[3]?'<span class="mn">'+esc(m[3])+'</span>':'')+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td></tr>'}).join("")+'</table>'+'</div>';
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(R.go?"":fmt(s.dur*60))+'</div>';
       if(s.al&&s.al.length)h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0;return'<div class="'+(f?"f":"")+'">'+(f?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+esc(a.txt)+'</div>'}).join("")+'</div>';
