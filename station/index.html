@@ -58,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.2",BUILD="1798030945";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.3",BUILD="1798031183";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -140,7 +140,7 @@ function start(){if(unq)unq();if(unin)unin();
     S.jobs={};q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
     S.qerr="";S.qn=q.docs.length;S.job=best;render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    S.vals={};S.inAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+    S.vals={};S.inAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind!=="go"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
     Object.keys(dn).forEach(function(k){S.done[k]=1});render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
@@ -213,7 +213,9 @@ function bind(s,R){
   document.querySelectorAll("[data-ph]").forEach(function(e){e.onclick=function(){shot(function(u){var a=R.v[e.dataset.ph]||[];if(a.length>=3)a.shift();a.push(u);R.v[e.dataset.ph]=a;saveRun();render()})}});
   document.querySelectorAll("[data-ak]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ak]=hm(Date.now());saveRun();render()}});
   document.querySelectorAll("[data-ai]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ai]=hm(Date.now());var p=b.dataset.ai.split("_"),a=(s.al||[])[+p[0]];if(a&&alOk(a,+p[0],R))R.v["ok_a"+p[0]]=hm(Date.now());saveRun();render()}});
-  var g=$("bgo");if(g)g.onclick=function(){R.go=Date.now();saveRun();render()};
+  var g=$("bgo");if(g)g.onclick=function(){R.go=Date.now();saveRun();render();
+    /* start ping: the laptop timer starts at the same second as the tablet; it is not a finished step */
+    try{fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"go",job:S.job._id,code:S.job.code,i:S.cur.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go}),at:R.go}).catch(function(){})}catch(e){}};
   var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R))return;
     ask('<p>هل أنهيت هذه الخطوة بالكامل؟</p><p style="font-size:18px;color:#b00020">بعد التأكيد لا يمكن الرجوع إليها.</p>',"نعم، انتهت","لا، ليس بعد",function(y){if(y)finish(s,R)})}}
 function shot(cb){var i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";
