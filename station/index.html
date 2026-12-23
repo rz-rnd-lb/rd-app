@@ -58,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.1",BUILD="1798028698";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.2",BUILD="1798030945";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -176,7 +176,13 @@ function render(){if(!S.worker)return;
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
     if(s.mats&&s.mats.length)h+='<div class="card"><table>'+s.mats.map(function(m){return'<tr><td class="c"><span class="mc">'+esc(m[0])+'</span>'+(m[3]?'<span class="mn">'+esc(m[3])+'</span>':'')+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td></tr>'}).join("")+'</table>'+'</div>';
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(R.go?"":fmt(s.dur*60))+'</div>';
-      if(s.al&&s.al.length)h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0;return'<div class="'+(f?"f":"")+'">'+(f?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+esc(a.txt)+'</div>'}).join("")+'</div>';
+      if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
+          var det=f&&!ok?alDo(s,a):"";
+          return'<div class="'+(ok?"f":"")+'"'+(f&&!ok?' style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px"':'')+'>'+(ok?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+esc(a.txt)+(ok?' · نُفّذت '+esc(ok):'')+
+            (det?'<div style="font-size:18px;margin:6px 0">'+esc(det)+'</div>':'')+
+            (a.it&&a.it.length?'<div style="margin-top:6px">'+a.it.map(function(m,k){var d=R.v["ok_a"+j+"_"+k];return'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;border:1px solid #E7CADB;border-radius:12px;padding:8px 10px;margin:6px 0"><div style="font-size:20px"><b dir="ltr">'+esc(m[0])+'</b>'+(m[3]?' <span class="mn" style="display:inline">('+esc(m[3])+')</span>':'')+' · <b>'+esc(m[1])+' '+esc(m[2])+'</b></div>'+(d?'<span style="color:#2e7d32;font-size:18px">✓ أُضيفت '+esc(d)+'</span>':(f?'<button class="pri" data-ai="'+j+'_'+k+'" style="width:auto;padding:8px 16px">✓ أضفتها</button>':''))+'</div>'}).join("")+'</div>':
+            (f&&!ok?'<button class="pri" data-ak="'+j+'" style="margin-top:6px">✓ نفّذتها</button>':''))+'</div>'}).join("")+'</div>';
+        if(need)h+='<div style="color:#b00020;font-size:17px;margin-top:8px">أكّد كل ما يطلبه التنبيه (الزر الأخضر بجانبه) قبل «تم».</div>'}
       h+='</div>'}
     if(s.fields&&s.fields.length){h+='<div class="card">';s.fields.forEach(function(f){h+=fld(f,R)});h+='</div>'}
     h+='</div><div class="bar">';
@@ -192,7 +198,12 @@ function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
   else if(f.type==="photo")h+='<div class="photo">'+(v||[]).map(function(p){return'<img src="'+p+'">'}).join("")+'</div><button class="sec" data-ph="'+esc(f.id)+'">📷 صورة</button>';
   else h+='<input data-in="'+esc(f.id)+'" '+(f.type==="num"?'inputmode="decimal"':'')+' value="'+esc(v==null?"":v)+'">';
   return h+'</div>'}
+/* the instruction sentence that belongs to an alarm (e.g. «الطيّة 1 عند 30 د: … وزّع التين والجوز …») */
+function alDo(s,a){var k=String(a.txt||"").replace(/^\d+\s*د:\s*/,"").split(/[·(]/)[0].trim();if(!k)return"";var out=[];
+  (s.do||[]).forEach(function(l){String(l).split(/(?<=[.!؟])\s+/).forEach(function(x){if(x.indexOf(k)>=0&&x.trim()!==String(a.txt).trim())out.push(x.trim())})});return out.join(" ")}
+function alOk(a,j,R){if(a.it&&a.it.length)return a.it.every(function(m,k){return R.v["ok_a"+j+"_"+k]});return !!R.v["ok_a"+j]}
 function ready(s,R){if(s.dur&&!R.go)return false;
+  if((s.al||[]).some(function(a,j){return R.fa.indexOf(j)>=0&&!alOk(a,j,R)}))return false;
   return(s.fields||[]).every(function(f){if(!f.req)return true;var v=R.v[f.id];return v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)})}
 function bind(s,R){
   document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=dig(e.value).trim();saveRun();var b=$("bok");if(b)b.disabled=!ready(s,R)}});
@@ -200,6 +211,8 @@ function bind(s,R){
     if(f.type==="one")R.v[f.id]=R.v[f.id]===e.dataset.o?"":e.dataset.o;else{var a=R.v[f.id]||[],i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);R.v[f.id]=a}
     saveRun();render()}});
   document.querySelectorAll("[data-ph]").forEach(function(e){e.onclick=function(){shot(function(u){var a=R.v[e.dataset.ph]||[];if(a.length>=3)a.shift();a.push(u);R.v[e.dataset.ph]=a;saveRun();render()})}});
+  document.querySelectorAll("[data-ak]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ak]=hm(Date.now());saveRun();render()}});
+  document.querySelectorAll("[data-ai]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ai]=hm(Date.now());var p=b.dataset.ai.split("_"),a=(s.al||[])[+p[0]];if(a&&alOk(a,+p[0],R))R.v["ok_a"+p[0]]=hm(Date.now());saveRun();render()}});
   var g=$("bgo");if(g)g.onclick=function(){R.go=Date.now();saveRun();render()};
   var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R))return;
     ask('<p>هل أنهيت هذه الخطوة بالكامل؟</p><p style="font-size:18px;color:#b00020">بعد التأكيد لا يمكن الرجوع إليها.</p>',"نعم، انتهت","لا، ليس بعد",function(y){if(y)finish(s,R)})}}
@@ -216,7 +229,8 @@ var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAu
   try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}}
 function tick(){var R=S.run,c=S.cur,t=$("tm");if(!R||!c||!R.go||!t)return;var s=c.s;
   var left=Math.round(s.dur*60-(Date.now()-R.go)/1000);t.textContent=fmt(left);t.className="timer"+(left<0?" over":"");
-  (s.al||[]).forEach(function(a,j){if(R.fa.indexOf(j)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(j);saveRun();beep(3);ask('<p>⏰ '+esc(a.txt)+'</p>',"حسناً",null,function(){render()})}});
+  (s.al||[]).forEach(function(a,j){if(R.fa.indexOf(j)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(j);saveRun();beep(3);var det=alDo(s,a);if(a.it&&a.it.length)ask('<p>⏰ '+esc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+esc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){render()});
+      else ask('<p>⏰ '+esc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+esc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+j]=hm(Date.now());saveRun();render()})}});
   if(left<=0&&!R.endA){R.endA=1;saveRun();beep(5);ask('<p>⏰ انتهى الوقت: '+esc(s.name)+'</p>',"حسناً",null,function(){render()})}}
 setInterval(tick,1000);
 
