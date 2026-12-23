@@ -58,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1798027230";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.1",BUILD="1798028698";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -185,7 +185,7 @@ function render(){if(!S.worker)return;
     h+='</div>';
     $("app").innerHTML=h;top_();bind(s,R);tick();return}
   $("app").innerHTML=h+'</div>';top_()}
-function fmt(sec){var n=sec<0,a=Math.abs(sec),m=Math.floor(a/60),x=a%60;return(n?"+":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
+function fmt(sec){var n=sec<0,a=Math.abs(sec),h=Math.floor(a/3600),m=Math.floor(a%3600/60),x=a%60;return(n?"+":"")+(h?h+":":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
 function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
   var v=R.v[f.id],h='<div class="fld"><label>'+esc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
   if(f.type==="one"||f.type==="many")h+='<div class="chips">'+(f.opts||[]).map(function(o){var on=f.type==="one"?v===o:(v||[]).indexOf(o)>=0;return'<button data-f="'+esc(f.id)+'" data-o="'+esc(o)+'" class="'+(on?"on":"")+'">'+esc(o)+'</button>'}).join("")+'</div>';
