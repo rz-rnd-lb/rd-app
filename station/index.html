@@ -58,7 +58,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1798025119";
+var EMAIL="tablet1@rd-station.local",VER="محطة 1.6",BUILD="1798027230";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -137,10 +137,10 @@ function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدار
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
-    q.docs.forEach(function(d){var j=dec(d.data());if(!j||j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
+    S.jobs={};q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
     S.qerr="";S.qn=q.docs.length;S.job=best;render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    S.vals={};q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job){dn[j.job+"#"+j.i]=1;var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+    S.vals={};S.inAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
     Object.keys(dn).forEach(function(k){S.done[k]=1});render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
@@ -148,8 +148,14 @@ function saveDone(){localStorage.setItem("st_done",JSON.stringify(S.done))}
 function loadRun(){try{S.run=JSON.parse(localStorage.getItem("st_run")||"null")}catch(e){S.run=null}}
 function saveRun(){localStorage.setItem("st_run",JSON.stringify(S.run))}
 
+/* a step counts as done if it was done in ANY job of the same trial and batch (a resend or an update never makes the worker redo it) */
+function same(id,j){var x=(S.jobs||{})[id];return !!x&&x.tid===(j.tid||"")&&x.b===(j.b||"")&&(!x.test||j.test)}
+function skey(j,k){var s=j.steps[k]||{};return(j.tid||"")+"|"+(j.b||"")+"|"+(s.sid||("i"+k))}
+function sdone(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var sid=(j.steps[k]||{}).sid;if(!sid)return false;
+  return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
 function curStep(){var j=S.job;if(!j||!j.steps)return null;
-  for(var k=0;k<j.steps.length;k++){if(!S.done[j._id+"#"+k])return{i:k,s:j.steps[k]}}return null}
+  for(var k=0;k<j.steps.length;k++){if(!sdone(j,k))return{i:k,s:j.steps[k]}}return null}
+function valsOf(j){var V={};Object.keys(S.vals||{}).forEach(function(id){if(id===j._id||same(id,j)){var o=S.vals[id];Object.keys(o).forEach(function(sid){V[sid]=Object.assign(V[sid]||{},o[sid])})}});return V}
 
 /* ---------- screen ---------- */
 function top_(){var t=$("top");if(!t)return;
@@ -159,13 +165,13 @@ function render(){if(!S.worker)return;
   var c=curStep(),h='<div class="top" id="top"></div><div class="main">';
   if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
   else if(!c){h+='<div class="ctr"><div style="font-size:30px;font-weight:700;color:#0a7a3a">انتهت كل الخطوات ✓</div><div style="font-size:18px;color:#777">شكراً</div></div>'}
-  else{var s=c.s,key=S.job._id+"#"+c.i;
+  else{var s=c.s,key=skey(S.job,c.i);
     if(!S.run||S.run.key!==key){S.run={key:key,go:null,sh:Date.now(),v:{},fa:[]};saveRun()}
     S.cur=c;var R=S.run;
     h+='<div class="card"><div class="sname">'+esc(s.name)+'</div>';
     if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ol>';
     h+='</div>';
-    if(s.sid==="weigh"&&S.job.wt){var W=S.job.wt,V=(S.vals||{})[S.job._id]||{},num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
+    if(s.sid==="weigh"&&S.job.wt){var W=S.job.wt,V=valsOf(S.job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
     if(s.mats&&s.mats.length)h+='<div class="card"><table>'+s.mats.map(function(m){return'<tr><td class="c"><span class="mc">'+esc(m[0])+'</span>'+(m[3]?'<span class="mn">'+esc(m[3])+'</span>':'')+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td></tr>'}).join("")+'</table>'+'</div>';
@@ -203,7 +209,7 @@ function shot(cb){var i=document.createElement("input");i.type="file";i.accept="
 function finish(s,R){var c=S.cur,end=Date.now();
   var rec={job:S.job._id,code:S.job.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
   fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(rec),at:end}).catch(function(){});
-  S.done[R.key]=1;saveDone();S.run=null;saveRun();render()}
+  S.done[R.key]=1;S.done[c.i!=null?S.job._id+"#"+c.i:R.key]=1;saveDone();S.run=null;saveRun();render()}
 
 /* ---------- timer + alarms ---------- */
 var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();for(var k=0;k<(n||3);k++){var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.value=.4;o.start(AC.currentTime+k*.5);o.stop(AC.currentTime+k*.5+.3)}}catch(e){}
