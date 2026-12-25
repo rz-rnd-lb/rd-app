@@ -19,6 +19,7 @@ button:active{transform:scale(.97)}
 .pri:disabled{background:#d8c6cf;color:#fff;box-shadow:none}
 .sec{background:#fff;color:var(--p);border:2px solid var(--line)}
 .sec:hover{border-color:var(--p2)}
+.sec:disabled{background:#f1ecef;color:#b9a9b2;border-color:#eee}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 .top{background:linear-gradient(90deg,var(--p),var(--p2));color:#fff;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px;box-shadow:0 2px 10px #0002}
 .top b{font-size:23px;letter-spacing:.5px}
@@ -29,7 +30,7 @@ button:active{transform:scale(.97)}
 .do{margin:0;padding-inline-start:28px;font-size:23px}.do li{margin:8px 0}.do li::marker{color:var(--p2);font-weight:700}
 table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:27px}
 td{padding:10px 16px;background:#faf5f8}td:first-child{border-radius:0 12px 12px 0}td:last-child{border-radius:12px 0 0 12px}
-td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}.wt{border:2px solid var(--p);text-align:center}.wtl{font-weight:700;font-size:20px}.wtn{font-size:44px;font-weight:700;color:var(--p)}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.mn{display:block;font-family:inherit;letter-spacing:0;color:#333;font-weight:400;font-size:.9em;margin-top:2px}tr.mt.on .mn{display:block}td.q{text-align:left;font-weight:700}
+td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}.wt{border:2px solid var(--p);text-align:center}.wtl{font-weight:700;font-size:20px}.wtn{font-size:44px;font-weight:700;color:var(--p)}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.tc{cursor:pointer;border-bottom:2px dotted currentColor}.tc .nm{display:none;font-family:"Naskh",Tahoma,sans-serif;letter-spacing:0;font-weight:400;color:#333;background:#FFF3D6;border-radius:8px;padding:0 8px;margin:0 6px}.tc.on .nm{display:inline}td.q{text-align:left;font-weight:700}
 .timer{font-size:72px;font-weight:700;text-align:center;direction:ltr;letter-spacing:3px;font-family:Arial,sans-serif;color:var(--p)}
 .timer.over{color:var(--bad)}
 .al{font-size:19px;color:var(--mut)}.al .f{color:var(--ok)}
@@ -50,15 +51,16 @@ td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;lette
 .photo img{max-width:160px;border-radius:12px;margin:6px}
 #ln button{min-width:200px;padding:18px 26px;font-size:24px;border-radius:18px;box-shadow:0 4px 14px #6f0a4214}
 input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-security:none}
+#bat{position:fixed;top:0;left:0;right:0;z-index:70;background:#b00020;color:#fff;text-align:center;font-size:24px;font-weight:700;padding:10px;display:none}
 #wm{position:fixed;left:0;top:0;pointer-events:none;z-index:50;font-size:26px;font-weight:700;color:#6F0A42;opacity:.13;white-space:nowrap;direction:ltr;transition:transform 6s linear}
 </style></head><body>
-<div id="app"></div><div id="wm"></div><div id="ov"><div class="box" id="ovb"></div></div>
+<div id="app"></div><div id="bat"></div><div id="wm"></div><div id="ov"><div class="box" id="ovb"></div></div>
 <script src="config.js"></script><script src="fb.js"></script>
 <script>
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.4",BUILD="1798185359";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.5",BUILD="1798187856";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -68,6 +70,12 @@ var S0=(function(){try{var x=JSON.parse(sessionStorage.getItem("st_w")||"null");
 var S={u:null,worker:S0.n,wid:S0.id,job:null,done:{},cur:null,run:null,vals:{},net:navigator.onLine};
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+/* material codes: the name shows only while the code is tapped (when the owner sent names) */
+var NM={};function nmJob(j){NM={};((j&&j.steps)||[]).forEach(function(s){(s.mats||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]});(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]})})})}
+function tcode(c,n){n=n||NM[c];return n?'<span class="tc" dir="ltr">'+esc(c)+'<span class="nm" dir="rtl">'+esc(n)+'</span></span>':esc(c)}
+function tc(t){var out="",last=0,re=/\b(M\d+)(?:\s*\(([^)]*)\))?/g,m;t=String(t==null?"":t);
+  while((m=re.exec(t))){out+=esc(t.slice(last,m.index));var n=m[2]||NM[m[1]];out+=n?tcode(m[1],n):esc(m[0]);last=re.lastIndex}return out+esc(t.slice(last))}
+document.addEventListener("click",function(e){var x=e.target.closest&&e.target.closest(".tc");if(!x)return;e.stopPropagation();x.classList.toggle("on");if(x.classList.contains("on"))setTimeout(function(){x.classList.remove("on")},4000)},true);
 function dec(d){if(d&&typeof d.__j==="string"){try{return JSON.parse(d.__j)}catch(e){return null}}return d}
 function hm(t){var d=new Date(t);return("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function sha(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return("0"+x.toString(16)).slice(-2)}).join("")})}
@@ -173,10 +181,10 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d
   if(d){var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّلته:</b> '+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k];return esc(f?f.label:k)+': '+(Array.isArray(v)?(f&&f.type==="photo"?v.length+" صورة":esc(v.join("، "))):esc(v))}).join(" · ")+'</div>'}
   h+='</div><div class="bar" style="flex-wrap:wrap">'+
     '<button class="sec" id="a_p"'+(A.i>0?'':' disabled')+'>▶ السابقة</button>'+
-    '<button class="sec" id="a_e"'+(d?' disabled':'')+'>✏️ تعديل</button>'+
-    '<button class="sec" id="a_s"'+(d?' disabled':'')+'>'+(s.skip?'↩ إلغاء التخطّي':'⏭ تخطّي')+'</button>'+
+    '<button class="sec" id="a_e"'+(d?' disabled':'')+'>'+(d?'🔒 ':'✏️ ')+'تعديل الخطوة</button>'+
+    '<button class="sec" id="a_s"'+(d?' disabled':'')+'>'+(d?'🔒 ':'')+(s.skip?'↩ أظهرها لزينب':'⏭ أخفِها عن زينب')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
-    '<div style="flex-basis:100%;height:0"></div>'+
+    '<div style="flex-basis:100%;font-size:17px;color:'+(d?'#b00020':'#7d6672')+';text-align:center">'+(d?'🔒 هذه الخطوة أنهتها زينب: لا تُعدَّل ولا تُخفى. التصحيح يكون من تطبيق R&D.':'«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «أخفِها عن زينب» تجعل زينب لا ترى هذه الخطوة')+'</div>'+
     '<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
@@ -259,19 +267,19 @@ function render(){if(!S.worker)return;
     $("app").innerHTML=h;top_();bind(s,R);tick();return}
   $("app").innerHTML=h+'</div>';top_()}
 function stepHtml(s,R,job){var h='';
-    h+='<div class="card"><div class="sname">'+esc(s.name)+'</div>';
-    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ol>';
+    nmJob(job);h+='<div class="card"><div class="sname">'+tc(s.name)+'</div>';
+    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+tc(x)+'</li>'}).join("")+'</ol>';
     h+='</div>';
     if(s.sid==="weigh"&&job.wt){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
-    if(s.mats&&s.mats.length)h+='<div class="card"><table>'+s.mats.map(function(m){return'<tr><td class="c"><span class="mc">'+esc(m[0])+'</span>'+(m[3]?'<span class="mn">'+esc(m[3])+'</span>':'')+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td></tr>'}).join("")+'</table>'+'</div>';
+    if(s.mats&&s.mats.length)h+='<div class="card"><table>'+s.mats.map(function(m){return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td></tr>'}).join("")+'</table>'+'</div>';
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(R.go?"":fmt(s.dur*60))+'</div>';
       if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
           var det=f&&!ok?alDo(s,a):"";
-          return'<div class="'+(ok?"f":"")+'"'+(f&&!ok?' style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px"':'')+'>'+(ok?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+esc(a.txt)+(ok?' · نُفّذت '+esc(ok):'')+
-            (det?'<div style="font-size:18px;margin:6px 0">'+esc(det)+'</div>':'')+
-            (a.it&&a.it.length?'<div style="margin-top:6px">'+a.it.map(function(m,k){var d=R.v["ok_a"+j+"_"+k];return'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;border:1px solid #E7CADB;border-radius:12px;padding:8px 10px;margin:6px 0"><div style="font-size:20px"><b dir="ltr">'+esc(m[0])+'</b>'+(m[3]?' <span class="mn" style="display:inline">('+esc(m[3])+')</span>':'')+' · <b>'+esc(m[1])+' '+esc(m[2])+'</b></div>'+(d?'<span style="color:#2e7d32;font-size:18px">✓ أُضيفت '+esc(d)+'</span>':(f?'<button class="pri" data-ai="'+j+'_'+k+'" style="width:auto;padding:8px 16px">✓ أضفتها</button>':''))+'</div>'}).join("")+'</div>':
+          return'<div class="'+(ok?"f":"")+'"'+(f&&!ok?' style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px"':'')+'>'+(ok?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+tc(a.txt)+(ok?' · نُفّذت '+esc(ok):'')+
+            (det?'<div style="font-size:18px;margin:6px 0">'+tc(det)+'</div>':'')+
+            (a.it&&a.it.length?'<div style="margin-top:6px">'+a.it.map(function(m,k){var d=R.v["ok_a"+j+"_"+k];return'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;border:1px solid #E7CADB;border-radius:12px;padding:8px 10px;margin:6px 0"><div style="font-size:20px"><b>'+tcode(m[0],m[3])+'</b> · <b>'+esc(m[1])+' '+esc(m[2])+'</b></div>'+(d?'<span style="color:#2e7d32;font-size:18px">✓ أُضيفت '+esc(d)+'</span>':(f?'<button class="pri" data-ai="'+j+'_'+k+'" style="width:auto;padding:8px 16px">✓ أضفتها</button>':''))+'</div>'}).join("")+'</div>':
             (f&&!ok?'<button class="pri" data-ak="'+j+'" style="margin-top:6px">✓ نفّذتها</button>':''))+'</div>'}).join("")+'</div>';
         if(need)h+='<div style="color:#b00020;font-size:17px;margin-top:8px">أكّد كل ما يطلبه التنبيه (الزر الأخضر بجانبه) قبل «تم».</div>'}
       h+='</div>'}
@@ -279,7 +287,7 @@ function stepHtml(s,R,job){var h='';
   return h}
 function fmt(sec){var n=sec<0,a=Math.abs(sec),h=Math.floor(a/3600),m=Math.floor(a%3600/60),x=a%60;return(n?"+":"")+(h?h+":":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
 function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
-  var v=R.v[f.id],h='<div class="fld"><label>'+esc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
+  var v=R.v[f.id],h='<div class="fld"><label>'+tc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
   if(f.type==="one"||f.type==="many")h+='<div class="chips">'+(f.opts||[]).map(function(o){var on=f.type==="one"?v===o:(v||[]).indexOf(o)>=0;return'<button data-f="'+esc(f.id)+'" data-o="'+esc(o)+'" class="'+(on?"on":"")+'">'+esc(o)+'</button>'}).join("")+'</div>';
   else if(f.type==="photo")h+='<div class="photo">'+(v||[]).map(function(p){return'<img src="'+p+'">'}).join("")+'</div><button class="sec" data-ph="'+esc(f.id)+'">📷 صورة</button>';
   else h+='<input data-in="'+esc(f.id)+'" '+(f.type==="num"?'inputmode="decimal"':'')+' value="'+esc(v==null?"":v)+'">';
@@ -317,11 +325,16 @@ var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAu
   try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}}
 function tick(){var R=S.run,c=S.cur,t=$("tm");if(!R||!c||!R.go||!t)return;var s=c.s;
   var left=Math.round(s.dur*60-(Date.now()-R.go)/1000);t.textContent=fmt(left);t.className="timer"+(left<0?" over":"");
-  (s.al||[]).forEach(function(a,j){if(R.fa.indexOf(j)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(j);saveRun();beep(3);var det=alDo(s,a);if(a.it&&a.it.length)ask('<p>⏰ '+esc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+esc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){render()});
-      else ask('<p>⏰ '+esc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+esc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+j]=hm(Date.now());saveRun();render()})}});
+  (s.al||[]).forEach(function(a,j){if(R.fa.indexOf(j)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(j);saveRun();beep(3);var det=alDo(s,a);if(a.it&&a.it.length)ask('<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){render()});
+      else ask('<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+j]=hm(Date.now());saveRun();render()})}});
   if(left<=0&&!R.endA){R.endA=1;saveRun();beep(5);ask('<p>⏰ انتهى الوقت: '+esc(s.name)+'</p>',"حسناً",null,function(){render()})}}
 setInterval(tick,1000);
 
+/* ---------- battery: big warning under 20 % when not charging ---------- */
+var BAT=null,batBeep=0;function batShow(){var b=$("bat");if(!b||!BAT)return;var p=Math.round(BAT.level*100),low=!BAT.charging&&p<20;
+  b.style.display=low?"block":"none";$("app").style.top=low?"52px":"0";b.textContent="🔋 البطارية "+p+"% · اشحني التابلت الآن";if(low&&p<10&&Date.now()-batBeep>600000){batBeep=Date.now();beep(2)}}
+try{navigator.getBattery&&navigator.getBattery().then(function(b){BAT=b;batShow();b.addEventListener("levelchange",batShow);b.addEventListener("chargingchange",batShow)}).catch(function(){})}catch(e){}
+setInterval(batShow,60000);
 /* ---------- start ---------- */
 loadDone();loadRun();
 var booted=false;auth.onAuthStateChanged(function(u){S.u=u;if(!u){setup();return}if(S.worker)start();else if(!booted||!$("ln"))login();booted=true});
