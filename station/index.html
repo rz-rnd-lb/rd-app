@@ -30,7 +30,7 @@ button:active{transform:scale(.97)}
 .do{margin:0;padding-inline-start:28px;font-size:23px}.do li{margin:8px 0}.do li::marker{color:var(--p2);font-weight:700}
 table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:27px}
 td{padding:10px 16px;background:#faf5f8}td:first-child{border-radius:0 12px 12px 0}td:last-child{border-radius:12px 0 0 12px}
-td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}.wt{border:2px solid var(--p);text-align:center}.wtl{font-weight:700;font-size:20px}.wtn{font-size:44px;font-weight:700;color:var(--p)}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.tc{cursor:pointer;border-bottom:2px dotted currentColor}.tc .nm{display:none;font-family:"Naskh",Tahoma,sans-serif;letter-spacing:0;font-weight:400;color:#333;background:#FFF3D6;border-radius:8px;padding:0 8px;margin:0 6px}.tc.on .nm{display:inline}td.q{text-align:left;font-weight:700}
+td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;letter-spacing:1px}.wt{border:2px solid var(--p);text-align:center}.wtl{font-weight:700;font-size:20px}.wtn{font-size:44px;font-weight:700;color:var(--p)}tr.mt{cursor:pointer}tr.mt .mc{text-decoration:underline dotted}.tc{cursor:pointer;border-bottom:2px dotted currentColor;pointer-events:auto}.tc .nm{display:none;font-family:"Naskh",Tahoma,sans-serif;letter-spacing:0;font-weight:400;color:#333;background:#FFF3D6;border-radius:8px;padding:0 8px;margin:0 6px}.tc.on .nm{display:inline}td.q{text-align:left;font-weight:700}
 .timer{font-size:72px;font-weight:700;text-align:center;direction:ltr;letter-spacing:3px;font-family:Arial,sans-serif;color:var(--p)}
 .timer.over{color:var(--bad)}
 .al{font-size:19px;color:var(--mut)}.al .f{color:var(--ok)}
@@ -60,7 +60,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.5",BUILD="1798187856";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.6",BUILD="1798190665";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
