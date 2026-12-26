@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.17",BUILD="1798280814";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.18",BUILD="1798293500";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -283,16 +283,18 @@ function fixPrep(j){(j.steps||[]).forEach(function(s){if(s.sid!=="prep")return;
   var F=s.fields||[],k=F.findIndex(function(f){return f.id==="scl_k"});if(k<0)return;F[k].label="الوزن المكتوب على أي كيس مختوم (وزن المحتوى فقط)";
   if(!F.some(function(f){return f.id==="scl_e"})){var r=F.findIndex(function(f){return f.id==="scl_r"});F.splice((r<0?k:r)+1,0,{id:"scl_e",label:"وزن الكيس الفارغ (من نفس النوع)",unit:"غ",type:"num",req:1,hint:"ضع كيساً فارغاً من نفس النوع على الميزان واكتب ما يظهر"})}})}
 /* step 2/3 starters (Riyad «ثبت» 26-12): plain words, feed date + time, every job */
-function fixStarter(j){(j.steps||[]).forEach(function(s){if(s.sid!=="stw"&&s.sid!=="str")return;var F=s.fields||[];
+function fixStarter(j){(j.steps||[]).forEach(function(s){if(s.sid!=="stw"&&s.sid!=="str")return;if(s._fs===2)return;var F=s.fields||[];
   var k=F.findIndex(function(f){return f.id==="fed"});if(k>=0){F[k].label="متى أُطعم البادئ آخر مرة؟ الساعة";F[k].hint="مثال: 20:30";
     if(!F.some(function(f){return f.id==="fed_d"}))F.splice(k,0,{id:"fed_d",label:"متى أُطعم البادئ آخر مرة؟ اليوم",unit:"",type:"one",opts:["اليوم","أمس","قبل يومين"],req:1})}
   if(s.sid==="stw"){s.do=["افحص البادئ قبل الاستعمال:","1) الارتفاع عن العلامة.","2) شكل أعلى البادئ: منفوخ ومدوّر مثل القبّة.","3) الفقاعات في جوانب الوعاء: كثيرة، وحجمها صغير ومتوسط.","4) رائحة لبن أو زبادي لطيفة.","5) الحرارة.","6) pH الهدف 3.9–4.0 (لا عجن فوق 4.1).","البادئ الجاهز للاستعمال = الشروط كلها في الأعلى."];
     F.forEach(function(f){if(f.id==="rise"){f.opts=["تضاعف بشكل كبير","تضاعف بشكل متوسط","ارتفع أقل من الضعف","ارتفع ثم هبط"]}
       if(f.id==="top"){f.label="شكل أعلى البادئ";f.opts=["منفوخ ومدوّر مثل القبّة","مستوٍ مثل سطح الماء","نازل إلى تحت وفيه تجاعيد"]}
       if(f.id==="bub"){f.label="الفقاعات في جوانب الوعاء";f.opts=["كثيرة، صغيرة ومتوسطة","قليلة","كبيرة على السطح فقط"]}
-      if(f.id==="ph_w")f.label="pH بادئ القمح"})}
-  else{s.do=(s.do||[]).filter(function(t){return!/القرار يظهر تحت القراءات/.test(t)}).map(function(t){return String(t).replace("الجودر لا يتضاعف مثل القمح: الجاهز ينتفخ وتظهر شقوق على سطحه، رائحته","الجودر لا يتضاعف مثل القمح: البادئ الجاهز للاستعمال ينتفخ وتظهر شقوق على سطحه، ورائحته")});
-    s.do.push("البادئ الجاهز للاستعمال = الشروط كلها في الأعلى.");F.forEach(function(f){if(f.id==="ph_r")f.label="pH بادئ الجودر"})}})}
+      if(f.id==="ph_w")f.label="pH بادئ القمح";
+      if(f.id==="ts")f.hint="المطلوب 22–25 °م · تحت 21: ضعه 20–30 د في مكان 25–26 °م وأعد الفحص · فوق 27: استعمله فوراً"})}
+  else{s.do=["1) الجودر لا يتضاعف مثل القمح: البادئ الجاهز للاستعمال ينتفخ وتظهر شقوق على سطحه، ورائحته حامضة لطيفة كالخبز الأسمر.","2) بادئ الجودر أثقل (كثافته أعلى) ويحتفظ بالبرودة أكثر: إذا وضعته بجانب بادئ القمح يكون عادة أبرد منه، وهذا طبيعي.","3) pH الهدف 3.9–4.0 (لا عجن فوق 4.1).","البادئ الجاهز للاستعمال = الشروط كلها في الأعلى."];
+    F.forEach(function(f){if(f.id==="ph_r")f.label="pH بادئ الجودر";if(f.id==="tsr")f.hint="المطلوب 21–24 °م · عادة أبرد قليلاً من بادئ القمح، وهذا طبيعي · تحت 20: ضعه 20–30 د في مكان 25–26 °م وأعد الفحص · فوق 26: استعمله فوراً"})}
+  s._fs=2})}
 var TITLES={sb22:"سوردو البيسترو تين وجوز 600 جرام"};
 /* worker: recipe code only; a tap shows the trial name for 3 s */
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-jtt]");if(!b||!S.job)return;var tt=S.job.title||TITLES[S.job.tid]||"";if(!tt)return;
