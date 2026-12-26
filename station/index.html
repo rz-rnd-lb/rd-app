@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.12",BUILD="1798279053";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.13",BUILD="1798279143";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -174,6 +174,9 @@ function aload(){return Promise.all([afs.collection("st_q").get({source:"server"
     if(!op.length)throw{code:"nojob"};op.sort(function(a,b){return(a.j.at||0)-(b.j.at||0)});AJ={op:op,jobs:jobs,ins:r[1].docs};
     if(op.length>1||AHOME){AHOME=0;aLast=Date.now();return apick()}return aopen(0)})}
 /* owner home (Riyad «ثبت» 26-12): from any review screen back to the doughs list, no password */
+/* quick exit (Riyad 26-12): one tap from any review screen; asks once only if edits are unsaved */
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-aexit]");if(!b)return;
+  if(A&&A.ed)return ask("<p>عندك تعديلات غير محفوظة، ستضيع إن خرجت.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")});aout("")});
 var AHOME=0;function ahome(){AHOME=1;A=null;aload().catch(function(){AHOME=0;aout("افتح وضع المدير من جديد")})}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-ahome]");if(!b||!A)return;
   if(!A.ed)return ahome();
@@ -196,7 +199,7 @@ function aopen(n){var best=AJ.op[n];if(!best)return;
     aLast=Date.now();aview()}
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
-  var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'<button data-ahome="1" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الصفحة الرئيسية للمدير</button></div>'}
+  var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'<button data-ahome="1" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الصفحة الرئيسية للمدير</button><button data-aexit="1" style="width:auto;padding:6px 16px;font-size:18px;background:#3a0a1e;color:#fff;border:2px solid #fff;border-radius:20px;font-weight:700">🚪 خروج من وضع المدير</button></div>'}
 function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d?d.v:{},fa:[]};
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
