@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.3",BUILD="1798274596";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.4",BUILD="1798275241";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -247,7 +247,9 @@ var FIX=[{tid:"sb22",sid:"mat",find:"قطّع التين المقطّع مكعب
 /* names for jobs already on the tablet that were sent without names (Riyad 26-12: names, no codes) */
 var NAMES={sb22:{M1:"ماء",M2:"ماء متأخر",M3:"طحين",M4:"بادئ القمح",M5:"بادئ الجودر",M6:"خميرة",M7:"ملح",M8:"تين مقطّع",M9:"ماء نقع التين",M10:"تين إكسترا",M11:"جوز"},
   sb23:{M1:"ماء",M2:"ماء متأخر حار",M3:"طحين",M4:"بادئ القمح",M5:"بادئ الجودر",M6:"خميرة",M7:"ملح",M8:"تمر للهرس",M9:"تمر للطيّ"}};
-function fixJob(j){var N=NAMES[j.tid];if(N)(j.steps||[]).forEach(function(s){var f=function(m){if(m&&!m[3]&&N[m[0]])m[3]=N[m[0]]};(s.mats||[]).forEach(f);(s.al||[]).forEach(function(a){(a.it||[]).forEach(f)})});(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf(f.to)<0?String(x).split(f.find).join(f.to):x})})})}
+var MIX9={mx1:{name:"العجن 1: الماء والطحين (بطيء، بلا راحة)",do:["ماء البداية 1.130 كغ في الحلّة، ثم الطحين كله تدريجياً خلال 30 ث.","بطيء 2 د حتى لا يبقى طحين جاف.","لا راحة: انتقل فوراً إلى البادئين."],dur:2,al:[]},
+  mx2:{name:"العجن 2: البادئان الآن (بطيء)",do:["العجّانة على البطيء، أضف البادئين كاملين الآن على أكثر من مكان واكشط الوعاءين.","بطيء 3 د حتى يختفيا تماماً، لا خطوط بيضاء.","إن بقي طحين على الجوانب: أوقف، اكشطه، أكمل."]}};
+function fixJob(j){var N=NAMES[j.tid];if(N)(j.steps||[]).forEach(function(s){var M=MIX9[s.sid];if(M)Object.keys(M).forEach(function(k){s[k]=M[k]});if(s.sid==="mx1")(s.fields||[]).forEach(function(f){if(f.id==="mt")f.label="حرارة العجين بعد 2 د"})});if(N)(j.steps||[]).forEach(function(s){if(s.sid==="weigh")s.fields=(s.fields||[]).filter(function(f){return f.id!=="wt1"})});if(N)(j.steps||[]).forEach(function(s){var f=function(m){if(m&&!m[3]&&N[m[0]])m[3]=N[m[0]]};(s.mats||[]).forEach(f);(s.al||[]).forEach(function(a){(a.it||[]).forEach(f)})});(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf(f.to)<0?String(x).split(f.find).join(f.to):x})})})}
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
@@ -319,7 +321,7 @@ function stepHtml(s,R,job){var h='';
     if(s.sid==="weigh"&&job.wt){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
-    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr'+(W1&&k===nx?' style="background:#FBF3F7"':'')+'><td class="c">'+tcode(m[0],m[3])+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px">✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
+    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px">✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(R.go?"":fmt(s.dur*60))+'</div>';
       if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
           var det=f&&!ok?alDo(s,a):"";
