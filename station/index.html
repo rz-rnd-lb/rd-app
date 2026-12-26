@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.10",BUILD="1798278700";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.11",BUILD="1798278788";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -204,7 +204,7 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d
     '<button class="sec" id="a_s">'+(s.skip?'↩ أظهرها للعامل':'⏭ تخطَّ هذه الخطوة (لن تظهر للعامل)')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
     '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
-    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="sec" id="a_u">🔄 اضغط للتحديث</button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
+    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="sec" id="a_u">🔄 اضغط للتحديث <small style="opacity:.75">· الآن: '+esc(VER)+'</small></button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
