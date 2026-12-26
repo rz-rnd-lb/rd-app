@@ -61,6 +61,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 #wm{position:fixed;left:0;top:0;pointer-events:none;z-index:50;font-size:26px;font-weight:700;color:#6F0A42;opacity:.13;white-space:nowrap;direction:ltr;transition:transform 6s linear}
 .ed{outline:2px dashed #b00020;outline-offset:2px;border-radius:6px;padding:0 4px;min-width:34px;display:inline-block;background:#FFF8FB;-webkit-user-select:text;user-select:text}
 .ed:empty:before{content:attr(data-ph);color:#aaa}.chipe{display:inline-block;margin:4px;padding:6px 10px;border:2px solid var(--line);border-radius:22px}
+.arv .fld{pointer-events:auto}.arv .fld input{background:#fff}
 </style></head><body>
 <div id="app"></div><div id="bat"></div><div id="wm"></div><div id="ov"><div class="box" id="ovb"></div></div>
 <script src="config.js"></script><script src="fb.js"></script>
@@ -68,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.15",BUILD="1798280061";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.16",BUILD="1798280485";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -202,12 +203,11 @@ function aopen(n){var best=AJ.op[n];if(!best)return;
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
   var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'<button data-ahome="1" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الصفحة الرئيسية للمدير</button><button data-aexit="1" style="width:auto;padding:6px 16px;font-size:18px;background:#3a0a1e;color:#fff;border:2px solid #fff;border-radius:20px;font-weight:700">🚪 خروج من وضع المدير</button></div>'}
-function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.fix||{})[s.sid||("#"+A.i)]||{}:{},R={go:null,v:d?Object.assign({},d.v,Object.keys(FX0).reduce(function(o,k){o[k]=FX0[k].v;return o},{})):{},fa:[]};
+function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.fix||{})[s.sid||("#"+A.i)]||{}:{},R={go:null,v:d?Object.assign({},d.v,Object.keys(FX0).reduce(function(o,k){o[k]=FX0[k].raw!=null?FX0[k].raw:FX0[k].v;return o},{})):{},fa:[]};
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
-  FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=A.inl&&d?{v:d.v||{},fx:(A.job.fix||{})[s.sid||("#"+A.i)]||{}}:null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
-  if(A.inl&&d)sh+='<div class="card"><div class="fld"><label>سبب تصحيح القراءات (إن غيّرت رقماً)</label><input id="i_why" style="direction:rtl;text-align:right"></div></div>';
-  h+='<div style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
+  FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
+  h+='<div class="'+(d&&!A.inl?'arv':'')+'" style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -218,10 +218,16 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.f
     '<button class="sec" id="a_e">✏️ عدّل هنا</button>'+
     '<button class="sec" id="a_s">'+(s.skip?'↩ أظهرها للعامل':'⏭ تخطَّ هذه الخطوة (لن تظهر للعامل)')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
-    '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«عدّل هنا» يجعل كل نص على الصفحة، وكل قراءة سجّلها العامل، قابلاً للكتابة في مكانه · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
+    '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«عدّل هنا» لتعديل نص الخطوة · لتصحيح قراءة العامل اضغط على الخيار أو اكتب في الخانة مباشرة · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
     '<button class="sec" id="a_u">🔄 اضغط للتحديث <small style="opacity:.75">· الآن: '+esc(VER)+'</small></button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
+  if(d){var setFx=function(k,nv){var ov=d.v[k],key=s.sid||("#"+A.i),fx=A.job.fix=A.job.fix||{},f=(s.fields||[]).find(function(x){return x.id===k})||{label:k};fx[key]=fx[key]||{};
+      if(JSON.stringify(nv)===JSON.stringify(ov))delete fx[key][k];else fx[key][k]={v:Array.isArray(nv)?nv.join("، "):nv,raw:nv,old:ov,why:"تعديل المدير",at:Date.now(),label:f.label||k,by:"المدير"};
+      A.ed=true;A.fx.push({sid:s.sid||"",i:A.i,f:k,label:f.label||k,old:ov,v:nv,at:Date.now()});aview()};
+    document.querySelectorAll(".arv [data-o]").forEach(function(e){e.onclick=function(){var f=(s.fields||[]).find(function(x){return x.id===e.dataset.f});if(!f)return;var cur=R.v[f.id];
+      if(f.type==="one")setFx(f.id,e.dataset.o);else{var a=(Array.isArray(cur)?cur:String(cur||"").split("، ").filter(Boolean)).slice(),i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);setFx(f.id,a)}}});
+    document.querySelectorAll(".arv [data-in]").forEach(function(e){e.onchange=function(){var nv=dig(e.value).trim();if(nv===String(R.v[e.dataset.in]==null?"":R.v[e.dataset.in]))return;setFx(e.dataset.in,nv)}})}
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
   $("a_e").onclick=function(){A.inl=true;aview()};
 
