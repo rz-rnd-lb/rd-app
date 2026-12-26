@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.19",BUILD="1798293742";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.20",BUILD="1798293954";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -229,7 +229,7 @@ function aview(){if(!A)return;aDirt();var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?
     '<button class="sec" id="a_s">'+(s.skip?'↩ أظهرها للعامل':'⏭ تخطَّ هذه الخطوة (لن تظهر للعامل)')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
     '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«عدّل هنا» لتعديل نص الخطوة · لتصحيح قراءة العامل اضغط على الخيار أو اكتب في الخانة مباشرة · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
-    '<button class="sec" id="a_u">🔄 اضغط للتحديث <small style="opacity:.75">· الآن: '+esc(VER)+'</small></button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
+    '<button class="sec" id="a_u">🔄 اضغط للتحديث <small style="opacity:.75">· الآن: '+esc(VER)+'</small></button>'+'<button class="pri" id="a_sv"'+(A.ed?'':' disabled')+'>💾 احفظ</button><button class="sec" id="a_ok">✅ سلّم للعامل</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   aPut(h);
   if(d){var setFx=function(k,nv){var ov=d.v[k],key=s.sid||("#"+A.i),fx=A.job.fix=A.job.fix||{},f=(s.fields||[]).find(function(x){return x.id===k})||{label:k};fx[key]=fx[key]||{};
@@ -242,9 +242,10 @@ function aview(){if(!A)return;aDirt();var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?
   $("a_e").onclick=function(){A.inl=true;aview()};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
-  $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){
+  $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
     goUpd()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
+function toastA(t){var d=document.createElement("div");d.textContent=t;d.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1b7a3a;color:#fff;padding:10px 22px;border-radius:24px;font-size:20px;z-index:99";document.body.appendChild(d);setTimeout(function(){d.style.display="none"},3000)}
 function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){return dig(x).trim().replace(",",".")};
   document.querySelectorAll("[data-ep]").forEach(function(e){var p=e.dataset.ep.split("."),t=e.textContent.replace(/\s+/g," ").trim();
     if(p[0]==="name"){if(t)c.name=t}
@@ -262,13 +263,20 @@ function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){retu
   A.inl=false;if(JSON.stringify(c)!==b){Object.keys(s).forEach(function(k){delete s[k]});Object.assign(s,c);aLog(b,s)}aview()}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
+/* one write of the review; cb(newRaw) on success */
+function awrite(cb){var X=A;
+  afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
+    var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;var nr=JSON.stringify(j);
+    return afs.collection("st_q").doc(X.id).set({__j:nr,at:now}).then(function(){
+      return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",rev:j.rev,at:now,changes:X.log,fixes:X.fx}),at:now}).catch(function(){})}).then(function(){return nr})}).then(function(nr){cb(nr)}).catch(function(e){
+    ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «💾 احفظ» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})}
+/* «💾 احفظ» (Riyad 26-12): write and stay on the same step in owner mode */
+function astay(){if(!A)return;if(!aDirt()){toastA("لا يوجد تعديل جديد للحفظ");return}var X=A;
+  awrite(function(nr){if(A!==X)return;X.raw=nr;X.b0=JSON.stringify(X.job.steps);X.f0=JSON.stringify(aFx(X.job.fix));X.log=[];X.fx=[];toastA("✓ حُفظ");aview()})}
+/* «سلّم للعامل»: save what is open (if anything), then back to the worker screen */
 function asave(home){if(!A)return;if(!aDirt())return home?ahome():aout("");
-  ask("<p>حفظ هذه التعديلات وتسليم الخطوات للعامل؟</p>"+aWhy(),"احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
-    afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
-      var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;
-      return afs.collection("st_q").doc(X.id).set({__j:JSON.stringify(j),at:now}).then(function(){
-        return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",rev:j.rev,at:now,changes:X.log,fixes:X.fx}),at:now}).catch(function(){})})}).then(function(){if(home){toastA("✓ حُفظت المراجعة وسُلّمت الخطوات");ahome()}else aout("✓ حُفظت المراجعة وسُلّمت الخطوات")}).catch(function(e){
-      ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «احفظ وسلّم» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})})}
+  ask("<p>حفظ هذه التعديلات"+(home?"":" وتسليم الخطوات للعامل")+"؟</p>"+aWhy(),home?"احفظ":"احفظ وسلّم","رجوع",function(y){if(!y)return;
+    awrite(function(){if(home){toastA("✓ حُفظ");ahome()}else aout("✓ حُفظت المراجعة وسُلّمت الخطوات")})})}
 function aout(msg){A=null;try{aauth&&aauth.signOut().catch(function(){})}catch(e){}$("ov").style.display="none";wm();login(msg)}
 ["touchstart","pointerdown","keydown","input"].forEach(function(ev){document.addEventListener(ev,function(){aLast=Date.now()},true)});
 setInterval(function(){if(AIDLE&&(A||$("a_q"))&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
