@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.8",BUILD="1798277299";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.9",BUILD="1798277717";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -185,32 +185,42 @@ function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());
 function aopen(n){var best=AJ.op[n];if(!best)return;
     var done=adone(best);
     var j=JSON.parse(best.raw);fixJob(j);j._id=best.id;
-    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],ed:false,n:n};
+    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],fx:[],ed:false,n:n};j.fix=j.fix||{};
     for(var k=0;k<j.steps.length;k++){if(!aDone(k)&&!j.steps[k].skip){A.i=k;break}}
     aLast=Date.now();aview()}
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
-function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهتها '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
+function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
   var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'</div>'}
 function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d?d.v:{},fa:[]};
   var h=aBar()+'<div class="main" style="position:relative">';
-  if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر لزينب (تخطّي).</div>';
+  if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   h+='<div style="pointer-events:none'+(s.skip?';opacity:.45':'')+'">'+stepHtml(s,R,A.job)+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
-  if(d){var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّلته:</b> '+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k];return esc(f?f.label:k)+': '+(Array.isArray(v)?(f&&f.type==="photo"?v.length+" صورة":esc(v.join("، "))):esc(v))}).join(" · ")+'</div>'}
+  if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
+      var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
+      return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+(ph?'':'<button class="sec" data-afx="'+esc(k)+'" style="width:auto;padding:6px 16px">✏️ صحّح</button>')+'</div>'}).join("")+'</div>'}
   h+='</div><div class="bar" style="flex-wrap:wrap">'+
     '<button class="sec" id="a_p"'+(A.i>0?'':' disabled')+'>▶ السابقة</button>'+
-    '<button class="sec" id="a_e"'+(d?' disabled':'')+'>'+(d?'🔒 ':'✏️ ')+'تعديل الخطوة</button>'+
-    '<button class="sec" id="a_s"'+(d?' disabled':'')+'>'+(d?'🔒 ':'')+(s.skip?'↩ أظهرها لزينب':'⏭ أخفِها عن زينب')+'</button>'+
+    '<button class="sec" id="a_e">✏️ تعديل الخطوة</button>'+
+    '<button class="sec" id="a_s">'+(s.skip?'↩ أظهرها للعامل':'⏭ تخطَّ هذه الخطوة (لن تظهر للعامل)')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
-    '<div style="flex-basis:100%;font-size:17px;color:'+(d?'#b00020':'#7d6672')+';text-align:center">'+(d?'🔒 هذه الخطوة أنهتها زينب: لا تُعدَّل ولا تُخفى. التصحيح يكون من تطبيق R&D.':'«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «أخفِها عن زينب» تجعل زينب لا ترى هذه الخطوة')+'</div>'+
-    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="sec" id="a_u">🔄 اضغط للتحديث</button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
+    '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
+    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="sec" id="a_u">🔄 اضغط للتحديث</button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
-  $("a_e").onclick=function(){if(!d)aedit()};
-  $("a_s").onclick=function(){if(d)return;var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
+  $("a_e").onclick=function(){aedit()};
+  document.querySelectorAll("[data-afx]").forEach(function(b){b.onclick=function(){afix(s,d,b.dataset.afx)}});
+  $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
   $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){if(A.ed){ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
     try{sessionStorage.setItem("a_upd",JSON.stringify({n:A.n,i:A.i,t:Date.now()}))}catch(e){}goUpd()};if($("a_j"))$("a_j").onclick=function(){aLast=Date.now();apick()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
+/* owner correction of a reading: original stays in st_in; the fix rides on the job (j.fix) + st_log; the R&D app applies it to the record */
+function afix(s,d,k){var f=(s.fields||[]).find(function(x){return x.id===k})||{label:k},v=d.v[k],key=s.sid||("#"+A.i),cur=((A.job.fix||{})[key]||{})[k];
+  ask('<p style="font-size:21px"><b>تصحيح: '+esc(f.label)+'</b></p><p>سجّل العامل: <b>'+esc(Array.isArray(v)?v.join("، "):v)+'</b></p>'+
+    '<div class="fld"><label>الرقم الصحيح</label><input id="fx_v" '+TXI+' value="'+esc(cur?cur.v:"")+'"></div><div class="fld"><label>السبب (قصير)</label><input id="fx_w" '+TXI+' value="'+esc(cur?cur.why:"")+'"></div>',"احفظ التصحيح","إلغاء",function(y){
+    if(!y)return;var nv=dig(($("fx_v")||{}).value||"").trim(),why=(($("fx_w")||{}).value||"").trim();if(!nv){aview();return}
+    var fx=A.job.fix=A.job.fix||{};fx[key]=fx[key]||{};fx[key][k]={v:nv,old:v,why:why,at:Date.now(),label:f.label||k};A.ed=true;
+    A.fx.push({sid:s.sid||"",i:A.i,f:k,label:f.label,old:v,v:nv,why:why,at:Date.now()});aview()})}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
 function aedit(){var s=A.job.steps[A.i],h=aBar()+'<div class="main"><div class="card"><div class="sname" style="font-size:24px">تعديل الخطوة</div>';
@@ -232,11 +242,11 @@ function aedit(){var s=A.job.steps[A.i],h=aBar()+'<div class="main"><div class="
     (s.fields||[]).forEach(function(f,k){f.label=v('[data-fl="'+k+'"]').trim()||f.label;var hh=v('[data-fh="'+k+'"]').trim();if(hh)f.hint=hh;else delete f.hint;var c=document.querySelector('[data-fr="'+k+'"]');if(c)f.req=c.checked?1:0});
     if(JSON.stringify(s)!==b)aLog(b,s);aview()}}
 function asave(){if(!A)return;if(!A.ed)return aout("");
-  ask("<p>حفظ "+A.log.length+" تعديل وتسليم الخطوات لزينب؟</p>","احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
+  ask("<p>حفظ "+(A.log.length+A.fx.length)+" تعديل وتسليم الخطوات للعامل؟</p>","احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
     afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
-      var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.rev=(j.rev||0)+1;j.edAt=now;
+      var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;
       return afs.collection("st_q").doc(X.id).set({__j:JSON.stringify(j),at:now}).then(function(){
-        return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",rev:j.rev,at:now,changes:X.log}),at:now}).catch(function(){})})}).then(function(){aout("✓ حُفظت المراجعة وسُلّمت الخطوات")}).catch(function(e){
+        return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",rev:j.rev,at:now,changes:X.log,fixes:X.fx}),at:now}).catch(function(){})})}).then(function(){aout("✓ حُفظت المراجعة وسُلّمت الخطوات")}).catch(function(e){
       ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «احفظ وسلّم» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})})}
 function aout(msg){A=null;try{aauth&&aauth.signOut().catch(function(){})}catch(e){}$("ov").style.display="none";wm();login(msg)}
 ["touchstart","pointerdown","keydown","input"].forEach(function(ev){document.addEventListener(ev,function(){aLast=Date.now()},true)});
