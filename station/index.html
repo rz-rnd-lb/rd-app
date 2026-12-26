@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.8",BUILD="1798269449";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.9",BUILD="1798271530";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -241,10 +241,13 @@ function aout(msg){A=null;try{aauth&&aauth.signOut().catch(function(){})}catch(e
 setInterval(function(){if((A||$("a_q"))&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
 
 /* ---------- data ---------- */
+/* text fixes for jobs already on the tablet (a correction reaches Zeinab with an app update, no resend) */
+var FIX=[{tid:"sb22",sid:"mat",find:"قطّع التين المقطّع مكعبات",to:"قطّع 220 غ من التين المقطّع (M8) مكعبات"}];
+function fixJob(j){(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf("220")<0?String(x).split(f.find).join(f.to):x})})})}
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
-    S.jobs={};var op=[];q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;op.push(j)});
+    S.jobs={};var op=[];q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;fixJob(j);S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;op.push(j)});
     op.sort(function(a,b){return(a.at||0)-(b.at||0)});S.open=op;
     S.qerr="";S.qn=q.docs.length;pickJob();render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
