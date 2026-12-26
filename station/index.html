@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.18",BUILD="1798293500";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.19",BUILD="1798293742";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -179,11 +179,11 @@ function aload(){return Promise.all([afs.collection("st_q").get({source:"server"
 /* owner home (Riyad «ثبت» 26-12): from any review screen back to the doughs list, no password */
 /* quick exit (Riyad 26-12): one tap from any review screen; asks once only if edits are unsaved */
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-aexit]");if(!b)return;
-  if(A&&A.ed)return ask("<p>عندك تعديلات غير محفوظة، ستضيع إن خرجت.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")});aout("")});
+  if(A&&aDirt())return ask('<p>عندك تعديلات غير محفوظة، ستضيع إن خرجت:</p>'+aWhy(),"خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")});aout("")});
 var AHOME=0;function ahome(){AHOME=1;A=null;aload().catch(function(){AHOME=0;aout("افتح وضع المدير من جديد")})}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-ahome]");if(!b||!A)return;
-  if(!A.ed)return ahome();
-  ask('<p>عندك تعديلات غير محفوظة.</p><button class="sec" id="oh" style="margin-top:10px">اخرج بلا حفظ</button>',"احفظ وسلّم","رجوع",function(y){if(y)asave(1)});
+  if(!aDirt())return ahome();
+  ask('<p>عندك تعديلات غير محفوظة:</p>'+aWhy()+'<button class="sec" id="oh" style="margin-top:10px">اخرج بلا حفظ</button>',"احفظ وسلّم","رجوع",function(y){if(y)asave(1)});
   $("oh").onclick=function(){$("ov").style.display="none";ahome()}});
 var AJ=null;
 /* two doughs on the tablet: the owner picks which one to review; each shows all its steps and readings */
@@ -197,16 +197,23 @@ function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());
 function aopen(n){var best=AJ.op[n];if(!best)return;
     var done=adone(best);
     var j=JSON.parse(best.raw);fixJob(j);j._id=best.id;
-    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],fx:[],ed:false,n:n};j.fix=j.fix||{};
+    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],fx:[],ed:false,n:n};j.fix=j.fix||{};A.b0=JSON.stringify(j.steps);A.f0=JSON.stringify(aFx(j.fix));
     for(var k=0;k<j.steps.length;k++){if(!aDone(k)&&!j.steps[k].skip){A.i=k;break}}
     aLast=Date.now();aview()}
+function aFx(fx){var o={};Object.keys(fx||{}).forEach(function(k){var m=fx[k]||{},ks=Object.keys(m);if(ks.length){o[k]={};ks.forEach(function(f){o[k][f]=m[f].v})}});return o}
+/* what is really unsaved: names of changed steps + corrected readings */
+function aWhat(){if(!A)return[];var w=[],b=JSON.parse(A.b0||"[]");A.job.steps.forEach(function(s,k){if(JSON.stringify(s)!==JSON.stringify(b[k]))w.push("الخطوة "+(k+1)+": "+(s.name||""))});
+  var f0=JSON.parse(A.f0||"{}"),f1=aFx(A.job.fix);Object.keys(f1).forEach(function(k){Object.keys(f1[k]).forEach(function(f){if(!f0[k]||f0[k][f]!==f1[k][f])w.push("تصحيح: "+(((A.job.fix[k]||{})[f]||{}).label||f))})});
+  Object.keys(f0).forEach(function(k){Object.keys(f0[k]).forEach(function(f){if(!f1[k]||f1[k][f]==null)w.push("إلغاء تصحيح: "+f)})});return w}
+function aDirt(){A.ed=aWhat().length>0;return A.ed}
+function aWhy(){var w=aWhat();return w.length?'<ul style="text-align:right;font-size:19px">'+w.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul>':""}
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
   var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'<button data-ahome="1" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الصفحة الرئيسية للمدير</button><button data-aexit="1" style="width:auto;padding:6px 16px;font-size:18px;background:#3a0a1e;color:#fff;border:2px solid #fff;border-radius:20px;font-weight:700">🚪 خروج من وضع المدير</button></div>'}
 /* owner screens keep their scroll when the same step is drawn again (choice tap, edit, cancel) */
 function aPut(h){var k=A.i+"|"+(A.n||0),sc=document.scrollingElement||document.documentElement,mn=document.querySelector(".main"),y=sc.scrollTop,my=mn?mn.scrollTop:0,same=aPut.k===k;
   $("app").innerHTML=h;wm();aPut.k=k;if(same){sc.scrollTop=y;var m2=document.querySelector(".main");if(m2)m2.scrollTop=my}else{sc.scrollTop=0}}
-function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.fix||{})[s.sid||("#"+A.i)]||{}:{},R={go:null,v:d?Object.assign({},d.v,Object.keys(FX0).reduce(function(o,k){o[k]=FX0[k].raw!=null?FX0[k].raw:FX0[k].v;return o},{})):{},fa:[]};
+function aview(){if(!A)return;aDirt();var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.fix||{})[s.sid||("#"+A.i)]||{}:{},R={go:null,v:d?Object.assign({},d.v,Object.keys(FX0).reduce(function(o,k){o[k]=FX0[k].raw!=null?FX0[k].raw:FX0[k].v;return o},{})):{},fa:[]};
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
@@ -235,7 +242,7 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.f
   $("a_e").onclick=function(){A.inl=true;aview()};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
-  $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){if(A.ed){ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
+  $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){
     goUpd()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
 function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){return dig(x).trim().replace(",",".")};
@@ -255,8 +262,8 @@ function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){retu
   A.inl=false;if(JSON.stringify(c)!==b){Object.keys(s).forEach(function(k){delete s[k]});Object.assign(s,c);aLog(b,s)}aview()}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
-function asave(home){if(!A)return;if(!A.ed)return home?ahome():aout("");
-  ask("<p>حفظ "+(A.log.length+A.fx.length)+" تعديل وتسليم الخطوات للعامل؟</p>","احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
+function asave(home){if(!A)return;if(!aDirt())return home?ahome():aout("");
+  ask("<p>حفظ هذه التعديلات وتسليم الخطوات للعامل؟</p>"+aWhy(),"احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
     afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
       var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;
       return afs.collection("st_q").doc(X.id).set({__j:JSON.stringify(j),at:now}).then(function(){
@@ -467,7 +474,7 @@ function upd(){if(document.getElementById("upb"))return;var b=document.createEle
   b.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;font-size:22px;padding:14px 28px;box-shadow:0 4px 16px #0004";
   b.textContent="يوجد تحديث للتطبيق · اضغط هنا";b.onclick=goUpd;document.body.appendChild(b)}
 function goUpd(){var b=document.getElementById("upb");if(b)b.textContent="… جاري التحديث";
-  if(A&&A.ed){if(b)b.textContent="يوجد تحديث للتطبيق · اضغط هنا";ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
+  if(A&&aDirt()){if(b)b.textContent="يوجد تحديث للتطبيق · اضغط هنا";ask('<p>عندك تعديلات غير محفوظة:</p>'+aWhy()+'<p>اضغط «احفظ وسلّم للعامل» لحفظها، أو «🏠 الصفحة الرئيسية للمدير» ثم «اخرج بلا حفظ» لتركها، ثم حدّث.</p>',"حسناً",null,function(){});return}
   if(A||(aauth&&aauth.currentUser&&AJ)){try{sessionStorage.setItem("a_upd",JSON.stringify({n:A?A.n:null,i:A?A.i:0,t:Date.now()}))}catch(e){}}
   busy("… جاري التحديث");
   var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));
