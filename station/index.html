@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.6",BUILD="1798276769";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.7",BUILD="1798277139";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -152,7 +152,7 @@ function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدار
    Separate sign-in (owner account, checked by the server, kept in memory only: nothing stays on the
    tablet after exit). Shows every step exactly as the worker sees it, lets the owner edit or skip
    steps not yet done, and writes the job once at hand-over, with a change log. Locks after 2 minutes idle. */
-var AEMAIL="admin@rd-station.local",aapp=null,aauth=null,afs=null,A=null,aLast=0,AIDLE=120000;
+var AEMAIL="admin@rd-station.local",aapp=null,aauth=null,afs=null,A=null,aLast=0,AIDLE=0;/* idle lock OFF (Riyad 26-12, during review work); restore 120000 when he says */
 function aInit(){if(aapp)return;aapp=fb.initializeApp(window.RD_FB_CONFIG,"stadmin");aauth=aapp.auth();afs=aapp.firestore();
   try{aauth.setPersistence(fb.auth.Auth.Persistence.NONE).catch(function(){})}catch(e){}}
 function amenu(){A=null;$("app").innerHTML=box('<div style="font-size:20px">للمسؤول فقط</div>'+
@@ -239,7 +239,7 @@ function asave(){if(!A)return;if(!A.ed)return aout("");
       ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «احفظ وسلّم» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})})}
 function aout(msg){A=null;try{aauth&&aauth.signOut().catch(function(){})}catch(e){}$("ov").style.display="none";wm();login(msg)}
 ["touchstart","pointerdown","keydown","input"].forEach(function(ev){document.addEventListener(ev,function(){aLast=Date.now()},true)});
-setInterval(function(){if((A||$("a_q"))&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
+setInterval(function(){if(AIDLE&&(A||$("a_q"))&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
 
 /* ---------- data ---------- */
 /* text fixes for jobs already on the tablet (a correction reaches Zeinab with an app update, no resend) */
