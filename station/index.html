@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.9",BUILD="1798277717";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.10",BUILD="1798278700";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -268,11 +268,22 @@ function fixPrep(j){(j.steps||[]).forEach(function(s){if(s.sid!=="prep")return;
   s.do=(s.do||[]).map(function(t){t=String(t).replace("قبل أي شيء: الأدوات الثلاث.","نبدأ بالأدوات الثلاث.");if(/^1\) الميزان:/.test(t))t="1) الميزان: ضع أي كيس مختوم مكتوب عليه وزنه، وسجّل القراءة. الوزن المكتوب على الكيس هو وزن المحتوى فقط، والكيس الفارغ له وزن إضافي. مثال: كيس خميرة مكتوب عليه 500 غ، وكيسه الفارغ نحو 10 غ، فيظهر على الميزان نحو 510 غ.";return t});
   var F=s.fields||[],k=F.findIndex(function(f){return f.id==="scl_k"});if(k<0)return;F[k].label="الوزن المكتوب على أي كيس مختوم (وزن المحتوى فقط)";
   if(!F.some(function(f){return f.id==="scl_e"})){var r=F.findIndex(function(f){return f.id==="scl_r"});F.splice((r<0?k:r)+1,0,{id:"scl_e",label:"وزن الكيس الفارغ (من نفس النوع)",unit:"غ",type:"num",req:1,hint:"ضع كيساً فارغاً من نفس النوع على الميزان واكتب ما يظهر"})}})}
+/* step 2/3 starters (Riyad «ثبت» 26-12): plain words, feed date + time, every job */
+function fixStarter(j){(j.steps||[]).forEach(function(s){if(s.sid!=="stw"&&s.sid!=="str")return;var F=s.fields||[];
+  var k=F.findIndex(function(f){return f.id==="fed"});if(k>=0){F[k].label="متى أُطعم البادئ آخر مرة؟ الساعة";F[k].hint="مثال: 20:30";
+    if(!F.some(function(f){return f.id==="fed_d"}))F.splice(k,0,{id:"fed_d",label:"متى أُطعم البادئ آخر مرة؟ اليوم",unit:"",type:"one",opts:["اليوم","أمس","قبل يومين"],req:1})}
+  if(s.sid==="stw"){s.do=["افحص البادئ قبل الاستعمال:","1) الارتفاع عن العلامة.","2) شكل أعلى البادئ: منفوخ ومدوّر مثل القبّة.","3) الفقاعات في جوانب الوعاء: كثيرة، وحجمها صغير ومتوسط.","4) رائحة لبن أو زبادي لطيفة.","5) الحرارة.","6) pH الهدف 3.9–4.0 (لا عجن فوق 4.1).","البادئ الجاهز للاستعمال = الشروط كلها في الأعلى."];
+    F.forEach(function(f){if(f.id==="rise"){f.opts=["تضاعف بشكل كبير","تضاعف بشكل متوسط","ارتفع أقل من الضعف","ارتفع ثم هبط"]}
+      if(f.id==="top"){f.label="شكل أعلى البادئ";f.opts=["منفوخ ومدوّر مثل القبّة","مستوٍ مثل سطح الماء","نازل إلى تحت وفيه تجاعيد"]}
+      if(f.id==="bub"){f.label="الفقاعات في جوانب الوعاء";f.opts=["كثيرة، صغيرة ومتوسطة","قليلة","كبيرة على السطح فقط"]}
+      if(f.id==="ph_w")f.label="pH بادئ القمح"})}
+  else{s.do=(s.do||[]).filter(function(t){return!/القرار يظهر تحت القراءات/.test(t)}).map(function(t){return String(t).replace("الجودر لا يتضاعف مثل القمح: الجاهز ينتفخ وتظهر شقوق على سطحه، رائحته","الجودر لا يتضاعف مثل القمح: البادئ الجاهز للاستعمال ينتفخ وتظهر شقوق على سطحه، ورائحته")});
+    s.do.push("البادئ الجاهز للاستعمال = الشروط كلها في الأعلى.");F.forEach(function(f){if(f.id==="ph_r")f.label="pH بادئ الجودر"})}})}
 var TITLES={sb22:"سوردو البيسترو تين وجوز 600 جرام"};
 /* worker: recipe code only; a tap shows the trial name for 3 s */
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-jtt]");if(!b||!S.job)return;var tt=S.job.title||TITLES[S.job.tid]||"";if(!tt)return;
   var o=b.innerHTML;b.innerHTML='<b dir="rtl">'+esc(tt)+'</b>';clearTimeout(b._t);b._t=setTimeout(function(){b.innerHTML=o},3000)});
-function fixJob(j){var N=NAMES[j.tid];fixPrep(j);if(N)(j.steps||[]).forEach(function(s){var M=(j.tid==="sb23"?MIXSD:MIX9)[s.sid];if(M)Object.keys(M).forEach(function(k){s[k]=M[k]});if(s.sid==="mx1"&&j.tid==="sb23")s.fields=[{id:"dis",label:"ذوبان البادئين",unit:"",type:"one",opts:["100% بلا كتل","75%","50% كتل كثيرة"],req:1},{id:"mt",label:"حرارة الخليط",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"}];else if(s.sid==="mx1")(s.fields||[]).forEach(function(f){if(f.id==="mt")f.label="حرارة العجين بعد 2 د"});if(s.sid==="mx2"&&j.tid==="sb23")s.fields=[{id:"dry",label:"طحين جاف في القاع أو الجوانب",unit:"",type:"one",opts:["لا","قليل وكُشط","كثير"],req:1}]});if(N)(j.steps||[]).forEach(function(s){if(s.sid==="weigh")s.fields=(s.fields||[]).filter(function(f){return f.id!=="wt1"})});if(N)(j.steps||[]).forEach(function(s){var f=function(m){if(m&&!m[3]&&N[m[0]])m[3]=N[m[0]]};(s.mats||[]).forEach(f);(s.al||[]).forEach(function(a){(a.it||[]).forEach(f)})});(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf(f.to)<0?String(x).split(f.find).join(f.to):x})})})}
+function fixJob(j){var N=NAMES[j.tid];fixPrep(j);fixStarter(j);if(N)(j.steps||[]).forEach(function(s){var M=(j.tid==="sb23"?MIXSD:MIX9)[s.sid];if(M)Object.keys(M).forEach(function(k){s[k]=M[k]});if(s.sid==="mx1"&&j.tid==="sb23")s.fields=[{id:"dis",label:"ذوبان البادئين",unit:"",type:"one",opts:["100% بلا كتل","75%","50% كتل كثيرة"],req:1},{id:"mt",label:"حرارة الخليط",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"}];else if(s.sid==="mx1")(s.fields||[]).forEach(function(f){if(f.id==="mt")f.label="حرارة العجين بعد 2 د"});if(s.sid==="mx2"&&j.tid==="sb23")s.fields=[{id:"dry",label:"طحين جاف في القاع أو الجوانب",unit:"",type:"one",opts:["لا","قليل وكُشط","كثير"],req:1}]});if(N)(j.steps||[]).forEach(function(s){if(s.sid==="weigh")s.fields=(s.fields||[]).filter(function(f){return f.id!=="wt1"})});if(N)(j.steps||[]).forEach(function(s){var f=function(m){if(m&&!m[3]&&N[m[0]])m[3]=N[m[0]]};(s.mats||[]).forEach(f);(s.al||[]).forEach(function(a){(a.it||[]).forEach(f)})});(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf(f.to)<0?String(x).split(f.find).join(f.to):x})})})}
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
