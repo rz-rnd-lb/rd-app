@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.2",BUILD="1798274559";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.3",BUILD="1798274596";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -272,10 +272,10 @@ function sdone(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var si
   return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
 /* job.after = {tid, sid}: this job stays locked until a job of trial tid has started step sid (10C waits for the start of 10B's rest) */
 function lockOf(j){var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"rest1";
-  var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid&&!!x.test===!!j.test};
+  var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid};
   if((S.goAll||[]).concat(S.inAll||[]).some(function(x){return x.sid===sid&&hit(x.job)}))return null;
-  var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|")>=0&&(k.charAt(0)==="T")===!!j.test});
-  if(ok)return null;var p=(S.open||[]).find(function(o){return o.tid===A.tid&&!!o.test===!!j.test});
+  var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|")>=0});
+  if(ok)return null;var p=(S.open||[]).find(function(o){return o.tid===A.tid});
   return A.txt||("تبدأ عند بداية الترييح في "+(p?p.code:"العجنة السابقة"))}
 function curOf(j){if(!j||!j.steps)return null;
   for(var k=0;k<j.steps.length;k++){if(j.steps[k]&&j.steps[k].skip)continue;if(!sdone(j,k))return{i:k,s:j.steps[k]}}return null}
