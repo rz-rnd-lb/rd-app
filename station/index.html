@@ -39,6 +39,12 @@ td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;lette
 .chips button.on{background:var(--p);color:#fff;border-color:var(--p);font-weight:700}
 .req{color:var(--bad)}
 .hint{font-size:17px;color:var(--mut);margin:-4px 0 8px}
+.jt{display:flex;gap:10px;padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.jt button{flex:1;min-width:220px;padding:12px 14px;font-size:19px;border-radius:14px;border:2px solid var(--line);background:#fff;color:#3a2a33;text-align:right;line-height:1.35}
+.jt button.on{border-color:var(--p);background:#FBF3F7;box-shadow:0 0 0 2px #8E0E5733}
+.jt button.lk{color:#9a8a93;background:#f4f1f3}
+.jt button.al{border-color:#E0A100;background:#FFF3D6}
+.jt small{display:block;font-size:15px;color:#7d6672}
 .bar{padding:16px 22px;background:#fffffff2;border-top:1px solid var(--line);display:flex;gap:14px;box-shadow:0 -4px 16px #6f0a420d}
 .bar button{flex:1}
 .ctr{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;gap:18px;text-align:center;padding:28px;overflow:auto}
@@ -60,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.7",BUILD="1798263813";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.8",BUILD="1798269449";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -163,14 +169,24 @@ function alogin(msg){aInit();$("app").innerHTML=box('<div style="font-size:20px"
       $("lm").textContent=e&&e.code==="auth/network-request-failed"?"لا يوجد اتصال بالإنترنت":(e&&e.code==="nojob"?"لا توجد عجنة مفتوحة على التابلت":(e&&e.code==="read"?"تعذّرت قراءة الخطوات من الخادم":"كلمة السرّ غير صحيحة"));
       if(e&&(e.code==="nojob"||e.code==="read"))aauth.signOut().catch(function(){})})}}
 function aload(){return Promise.all([afs.collection("st_q").get({source:"server"}),afs.collection("st_in").get({source:"server"})]).catch(function(){throw{code:"read"}}).then(function(r){
-    var best=null,jobs={};r[0].docs.forEach(function(d){var j=dec(d.data());if(!j)return;jobs[d.id]=j;if(j.closed)return;if(!best||(j.at||0)>(best.j.at||0))best={id:d.id,j:j,raw:d.data().__j}});
-    if(!best)throw{code:"nojob"};
-    var done={};r[1].docs.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||!x.job)return;var o=jobs[x.job];
-      if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);done[k]={end:x.end,worker:x.worker,v:x.v||{}}}});
+    var op=[],jobs={};r[0].docs.forEach(function(d){var j=dec(d.data());if(!j)return;jobs[d.id]=j;if(j.closed)return;op.push({id:d.id,j:j,raw:d.data().__j})});
+    if(!op.length)throw{code:"nojob"};op.sort(function(a,b){return(a.j.at||0)-(b.j.at||0)});AJ={op:op,jobs:jobs,ins:r[1].docs};
+    if(op.length>1){aLast=Date.now();return apick()}return aopen(0)})}
+var AJ=null;
+/* two doughs on the tablet: the owner picks which one to review; each shows all its steps and readings */
+function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main">';
+  AJ.op.forEach(function(o,n){var d=adone(o),t=o.j.steps.length,dn=o.j.steps.filter(function(s,k){return d[s.sid||""]||d["#"+k]}).length,nx=o.j.steps.find(function(s,k){return !s.skip&&!(d[s.sid||""]||d["#"+k])});
+    h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button></div>'});
+  h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();
+  document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});$("a_q").onclick=function(){aout("")}}
+function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||!x.job)return;var o=AJ.jobs[x.job];
+      if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);done[k]={end:x.end,worker:x.worker,v:x.v||{}}}});return done}
+function aopen(n){var best=AJ.op[n];if(!best)return;
+    var done=adone(best);
     var j=JSON.parse(best.raw);j._id=best.id;
-    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],ed:false};
+    A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],ed:false,n:n};
     for(var k=0;k<j.steps.length;k++){if(!aDone(k)&&!j.steps[k].skip){A.i=k;break}}
-    aLast=Date.now();aview()})}
+    aLast=Date.now();aview()}
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهتها '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
   return'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'</div>'}
@@ -185,13 +201,13 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d
     '<button class="sec" id="a_s"'+(d?' disabled':'')+'>'+(d?'🔒 ':'')+(s.skip?'↩ أظهرها لزينب':'⏭ أخفِها عن زينب')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
     '<div style="flex-basis:100%;font-size:17px;color:'+(d?'#b00020':'#7d6672')+';text-align:center">'+(d?'🔒 هذه الخطوة أنهتها زينب: لا تُعدَّل ولا تُخفى. التصحيح يكون من تطبيق R&D.':'«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «أخفِها عن زينب» تجعل زينب لا ترى هذه الخطوة')+'</div>'+
-    '<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
+    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
   $("a_e").onclick=function(){if(!d)aedit()};
   $("a_s").onclick=function(){if(d)return;var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
-  $("a_ok").onclick=function(){asave()};
+  $("a_ok").onclick=function(){asave()};if($("a_j"))$("a_j").onclick=function(){aLast=Date.now();apick()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
@@ -222,29 +238,48 @@ function asave(){if(!A)return;if(!A.ed)return aout("");
       ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «احفظ وسلّم» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})})}
 function aout(msg){A=null;try{aauth&&aauth.signOut().catch(function(){})}catch(e){}$("ov").style.display="none";wm();login(msg)}
 ["touchstart","pointerdown","keydown","input"].forEach(function(ev){document.addEventListener(ev,function(){aLast=Date.now()},true)});
-setInterval(function(){if(A&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
+setInterval(function(){if((A||$("a_q"))&&Date.now()-aLast>AIDLE)aout("قُفل وضع المدير بعد دقيقتين بلا استعمال"+(A&&A.ed?". لم تُحفظ التعديلات.":""))},5000);
 
 /* ---------- data ---------- */
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
-    S.jobs={};q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;if(!best||(j.at||0)>(best.at||0))best=j});
-    S.qerr="";S.qn=q.docs.length;S.job=best;render()},function(e){S.qerr=(e&&e.code)||"error";render()});
+    S.jobs={};var op=[];q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;op.push(j)});
+    op.sort(function(a,b){return(a.at||0)-(b.at||0)});S.open=op;
+    S.qerr="";S.qn=q.docs.length;pickJob();render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    S.vals={};S.inAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind!=="go"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
-    Object.keys(dn).forEach(function(k){S.done[k]=1});render()},function(){});
+    S.vals={};S.inAll=[];S.goAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind==="go")S.goAll.push({job:j.job,sid:j.sid||""});if(j&&j.job&&j.kind!=="go"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+    Object.keys(dn).forEach(function(k){S.done[k]=1});pickJob();render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
 function saveDone(){localStorage.setItem("st_done",JSON.stringify(S.done))}
-function loadRun(){try{S.run=JSON.parse(localStorage.getItem("st_run")||"null")}catch(e){S.run=null}}
-function saveRun(){localStorage.setItem("st_run",JSON.stringify(S.run))}
+function loadRun(){var x=null;try{x=JSON.parse(localStorage.getItem("st_run")||"null")}catch(e){}
+  S.runs={};if(x&&x.key)S.runs[x.key]=x;else if(x&&typeof x==="object")S.runs=x.runs||{};}
+function saveRun(){localStorage.setItem("st_run",JSON.stringify({runs:S.runs||{}}))}
+function runOf(key){var R=S.runs[key];if(!R){R=S.runs[key]={key:key,go:null,sh:Date.now(),v:{},fa:[]};saveRun()}return R}
 
 /* a step counts as done if it was done in ANY job of the same trial and batch (a resend or an update never makes the worker redo it) */
 function same(id,j){if(j.test)return id===j._id;var x=(S.jobs||{})[id];return !!x&&!x.test&&x.tid===(j.tid||"")&&x.b===(j.b||"")}
 function skey(j,k){var s=j.steps[k]||{};return(j.test?"T"+j._id+"|":"")+(j.tid||"")+"|"+(j.b||"")+"|"+(s.sid||("i"+k))}
 function sdone(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var sid=(j.steps[k]||{}).sid;if(!sid)return false;
   return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
-function curStep(){var j=S.job;if(!j||!j.steps)return null;
+/* job.after = {tid, sid}: this job stays locked until a job of trial tid has started step sid (10C waits for the start of 10B's rest) */
+function lockOf(j){var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"rest1";
+  var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid&&!!x.test===!!j.test};
+  if((S.goAll||[]).concat(S.inAll||[]).some(function(x){return x.sid===sid&&hit(x.job)}))return null;
+  var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|")>=0&&(k.charAt(0)==="T")===!!j.test});
+  if(ok)return null;var p=(S.open||[]).find(function(o){return o.tid===A.tid&&!!o.test===!!j.test});
+  return A.txt||("تبدأ عند بداية الترييح في "+(p?p.code:"العجنة السابقة"))}
+function curOf(j){if(!j||!j.steps)return null;
+  for(var k=0;k<j.steps.length;k++){if(j.steps[k]&&j.steps[k].skip)continue;if(!sdone(j,k))return{i:k,s:j.steps[k]}}return null}
+/* which job is on screen: the one she chose; a job that just unlocked comes forward by itself; a finished one gives way */
+function pickJob(){var op=S.open||[];S.lk=S.lk||{};var sel=localStorage.getItem("st_sel")||"",cur=op.find(function(j){return j._id===sel}),jump=null;
+  op.forEach(function(j){var l=!!lockOf(j);if(S.lk[j._id]===true&&!l)jump=j;S.lk[j._id]=l});
+  if(jump)cur=jump;
+  if(!cur||(!curOf(cur)&&op.some(function(j){return j!==cur&&!lockOf(j)&&curOf(j)})))cur=op.find(function(j){return !lockOf(j)&&curOf(j)})||cur||op[op.length-1]||null;
+  S.job=cur;if(cur)localStorage.setItem("st_sel",cur._id)}
+function selJob(id){if(S.run&&S.job&&S.job._id===id)return;localStorage.setItem("st_sel",id);S.job=(S.open||[]).find(function(j){return j._id===id})||S.job;render()}
+function curStep(){var j=S.job;if(!j||!j.steps)return null;if(lockOf(j))return null;
   for(var k=0;k<j.steps.length;k++){if(j.steps[k]&&j.steps[k].skip)continue;if(!sdone(j,k))return{i:k,s:j.steps[k]}}return null}
 function valsOf(j){var V={};Object.keys(S.vals||{}).forEach(function(id){if(id===j._id||same(id,j)){var o=S.vals[id];Object.keys(o).forEach(function(sid){V[sid]=Object.assign(V[sid]||{},o[sid])})}});return V}
 
@@ -252,20 +287,24 @@ function valsOf(j){var V={};Object.keys(S.vals||{}).forEach(function(id){if(id==
 function top_(){var t=$("top");if(!t)return;
   t.innerHTML='<span><b>'+esc(S.job?S.job.code:"")+'</b></span><span>'+esc(S.worker)+' <button class="sec" id="blo" style="padding:4px 12px;font-size:15px">خروج</button></span><span class="net">'+(S.net?"متصل":"بلا اتصال · يُحفظ ويُرسل لاحقاً")+'</span>';
   var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج الموظف "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
-function render(){if(!S.worker)return;
-  var c=curStep(),h='<div class="top" id="top"></div><div class="main">';
-  if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
+function jtabs(){var op=S.open||[];if(op.length<2)return"";return'<div class="jt" id="jt">'+op.map(function(j){var l=lockOf(j),c=curOf(j),R=c?S.runs[skey(j,c.i)]:null,
+    al=!!(R&&c&&(c.s.al||[]).some(function(a,k){return R.fa.indexOf(k)>=0&&!alOk(a,k,R)}));
+    return'<button data-jt="'+esc(j._id)+'" class="'+(S.job===j?"on":"")+(l?" lk":"")+(al?" al":"")+'"><b>'+(l?"🔒 ":(al?"⏰ ":""))+esc(j.code||"")+'</b><small>'+(l?esc(l):(c?esc(String(c.s.name||"").slice(0,34)):"انتهت كل الخطوات ✓"))+(R&&R.go&&c&&c.s.dur?' · <span data-jtm="'+esc(j._id)+'"></span>':'')+'</small></button>'}).join("")+'</div>'}
+function render(){if(!S.worker)return;pickJob();
+  var c=curStep(),h='<div class="top" id="top"></div>'+jtabs()+'<div class="main">';
+  if(S.job&&lockOf(S.job)){h+='<div class="ctr"><div style="font-size:30px">🔒 '+esc(S.job.code||"")+'</div><div style="font-size:22px;color:#7d6672">'+esc(lockOf(S.job))+'</div><div style="font-size:18px;color:#999">تُفتح وحدها عندما تضغطين «▶ ابدأ» في الترييح</div></div>'}
+  else if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
   else if(!c){h+='<div class="ctr"><div style="font-size:30px;font-weight:700;color:#0a7a3a">انتهت كل الخطوات ✓</div><div style="font-size:18px;color:#777">شكراً</div></div>'}
   else{var s=c.s,key=skey(S.job,c.i);
-    if(!S.run||S.run.key!==key){S.run={key:key,go:null,sh:Date.now(),v:{},fa:[]};saveRun()}
-    S.cur=c;var R=S.run;
+    S.run=runOf(key);S.cur=c;var R=S.run;
     h+=stepHtml(s,R,S.job);
     h+='</div><div class="bar">';
     if(s.dur&&!R.go)h+='<button class="pri" id="bgo">▶ ابدأ</button>';
     else h+='<button class="pri" id="bok"'+(ready(s,R)?'':' disabled')+'>✓ تم</button>';
     h+='</div>';
-    $("app").innerHTML=h;top_();bind(s,R);tick();return}
-  $("app").innerHTML=h+'</div>';top_()}
+    $("app").innerHTML=h;top_();jbind();bind(s,R);tick();return}
+  S.run=null;S.cur=null;$("app").innerHTML=h+'</div>';top_();jbind()}
+function jbind(){document.querySelectorAll("[data-jt]").forEach(function(b){b.onclick=function(){selJob(b.dataset.jt)}});tick()}
 function stepHtml(s,R,job){var h='';
     nmJob(job);h+='<div class="card"><div class="sname">'+tc(s.name)+'</div>';
     if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+tc(x)+'</li>'}).join("")+'</ol>';
@@ -307,27 +346,31 @@ function bind(s,R){
   document.querySelectorAll("[data-ph]").forEach(function(e){e.onclick=function(){shot(function(u){var a=R.v[e.dataset.ph]||[];if(a.length>=3)a.shift();a.push(u);R.v[e.dataset.ph]=a;saveRun();render()})}});
   document.querySelectorAll("[data-ak]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ak]=hm(Date.now());saveRun();render()}});
   document.querySelectorAll("[data-ai]").forEach(function(b){b.onclick=function(){R.v["ok_a"+b.dataset.ai]=hm(Date.now());var p=b.dataset.ai.split("_"),a=(s.al||[])[+p[0]];if(a&&alOk(a,+p[0],R))R.v["ok_a"+p[0]]=hm(Date.now());saveRun();render()}});
-  var g=$("bgo");if(g)g.onclick=function(){R.go=Date.now();saveRun();render();
+  var g=$("bgo");if(g)g.onclick=function(){var J0=S.job,C0=S.cur;R.go=Date.now();saveRun();
     /* start ping: the laptop timer starts at the same second as the tablet; it is not a finished step */
-    try{fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"go",job:S.job._id,code:S.job.code,i:S.cur.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go}),at:R.go}).catch(function(){})}catch(e){}};
-  var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R))return;
-    ask('<p>هل أنهيت هذه الخطوة بالكامل؟</p><p style="font-size:18px;color:#b00020">بعد التأكيد لا يمكن الرجوع إليها.</p>',"نعم، انتهت","لا، ليس بعد",function(y){if(y)finish(s,R)})}}
+    try{fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"go",job:J0._id,code:J0.code,i:C0.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go}),at:R.go}).catch(function(){})}catch(e){}render()};
+  var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R))return;var J1=S.job,C1=S.cur;
+    ask('<p>هل أنهيت هذه الخطوة بالكامل؟</p><p style="font-size:18px;color:#b00020">بعد التأكيد لا يمكن الرجوع إليها.</p>',"نعم، انتهت","لا، ليس بعد",function(y){if(y)finish(s,R,J1,C1)})}}
 function shot(cb){var i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";
   i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var img=new Image();img.onload=function(){var W=800,sc=Math.min(1,W/Math.max(img.width,img.height)),c=document.createElement("canvas");
     c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);cb(c.toDataURL("image/jpeg",.6))};img.src=URL.createObjectURL(f)};i.click()}
-function finish(s,R){var c=S.cur,end=Date.now();
-  var rec={job:S.job._id,code:S.job.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
+function finish(s,R,J,c){J=J||S.job;c=c||S.cur;var end=Date.now();
+  var rec={job:J._id,code:J.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
   fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(rec),at:end}).catch(function(){});
-  S.done[R.key]=1;S.done[c.i!=null?S.job._id+"#"+c.i:R.key]=1;saveDone();S.run=null;saveRun();render()}
+  S.done[R.key]=1;S.done[c.i!=null?J._id+"#"+c.i:R.key]=1;saveDone();delete S.runs[R.key];S.run=null;saveRun();pickJob();render()}
 
 /* ---------- timer + alarms ---------- */
 var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();for(var k=0;k<(n||3);k++){var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.value=.4;o.start(AC.currentTime+k*.5);o.stop(AC.currentTime+k*.5+.3)}}catch(e){}
   try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}}
-function tick(){var R=S.run,c=S.cur,t=$("tm");if(!R||!c||!R.go||!t)return;var s=c.s;
-  var left=Math.round(s.dur*60-(Date.now()-R.go)/1000);t.textContent=fmt(left);t.className="timer"+(left<0?" over":"");
-  (s.al||[]).forEach(function(a,j){if(R.fa.indexOf(j)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(j);saveRun();beep(3);var det=alDo(s,a);if(a.it&&a.it.length)ask('<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){render()});
-      else ask('<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+j]=hm(Date.now());saveRun();render()})}});
-  if(left<=0&&!R.endA){R.endA=1;saveRun();beep(5);ask('<p>⏰ انتهى الوقت: '+esc(s.name)+'</p>',"حسناً",null,function(){render()})}}
+function tick(){(S.open||[]).forEach(function(j){if(lockOf(j))return;var c=curOf(j);if(!c||!c.s.dur)return;var R=S.runs[skey(j,c.i)];if(!R||!R.go)return;tickOne(j,c,R)})}
+function tickOne(j,c,R){var s=c.s,on=S.job===j,left=Math.round(s.dur*60-(Date.now()-R.go)/1000);
+  var t=on?$("tm"):null;if(t){t.textContent=fmt(left);t.className="timer"+(left<0?" over":"")}
+  var tt=document.querySelector('[data-jtm="'+j._id+'"]');if(tt)tt.textContent=fmt(left);
+  var show=function(){if(!on){localStorage.setItem("st_sel",j._id);S.job=j;render()}};
+  (s.al||[]).forEach(function(a,k){if(R.fa.indexOf(k)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(k);saveRun();beep(3);show();var det=alDo(s,a),hd=(S.open||[]).length>1?'<p style="font-size:18px;color:#7d6672">'+esc(j.code||"")+'</p>':'';
+      if(a.it&&a.it.length)ask(hd+'<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){render()});
+      else ask(hd+'<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+k]=hm(Date.now());saveRun();render()})}});
+  if(left<=0&&!R.endA){R.endA=1;saveRun();beep(5);show();ask('<p>⏰ انتهى الوقت: '+esc(s.name)+((S.open||[]).length>1?' · '+esc(j.code||""):'')+'</p>',"حسناً",null,function(){render()})}}
 setInterval(tick,1000);
 
 /* ---------- battery: big warning under 20 % when not charging ---------- */
