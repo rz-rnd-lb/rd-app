@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.13",BUILD="1798279143";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.14",BUILD="1798279303";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -221,7 +221,7 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d
   document.querySelectorAll("[data-afx]").forEach(function(b){b.onclick=function(){afix(s,d,b.dataset.afx)}});
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
   $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){if(A.ed){ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
-    try{sessionStorage.setItem("a_upd",JSON.stringify({n:A.n,i:A.i,t:Date.now()}))}catch(e){}goUpd()};
+    goUpd()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
 /* owner correction of a reading: original stays in st_in; the fix rides on the job (j.fix) + st_log; the R&D app applies it to the record */
 function afix(s,d,k){var f=(s.fields||[]).find(function(x){return x.id===k})||{label:k},v=d.v[k],key=s.sid||("#"+A.i),cur=((A.job.fix||{})[key]||{})[k];
@@ -451,16 +451,21 @@ function upd(){if(document.getElementById("upb"))return;var b=document.createEle
   b.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;font-size:22px;padding:14px 28px;box-shadow:0 4px 16px #0004";
   b.textContent="يوجد تحديث للتطبيق · اضغط هنا";b.onclick=goUpd;document.body.appendChild(b)}
 function goUpd(){var b=document.getElementById("upb");if(b)b.textContent="… جاري التحديث";
+  if(A&&A.ed){if(b)b.textContent="يوجد تحديث للتطبيق · اضغط هنا";ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
+  if(A||(aauth&&aauth.currentUser&&AJ)){try{sessionStorage.setItem("a_upd",JSON.stringify({n:A?A.n:null,i:A?A.i:0,t:Date.now()}))}catch(e){}}
+  busy("… جاري التحديث");
   var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));
   if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));
-  Promise.all(p).catch(function(){}).then(function(){location.replace(location.pathname+"?u="+Date.now())})}
+  Promise.all(p).catch(function(){}).then(function(){return Promise.all([fetch(location.pathname,{cache:"reload"}),fetch("sw.js",{cache:"reload"}),fetch("ver.txt",{cache:"reload"})]).catch(function(){})}).then(function(){location.replace(location.pathname+"?u="+Date.now())})}
+function busy(t){var d=document.getElementById("busyv");if(!d){d=document.createElement("div");d.id="busyv";d.style.cssText="position:fixed;inset:0;background:#fff;z-index:120;display:flex;align-items:center;justify-content:center;font-size:26px;color:#6F0A42";document.body.appendChild(d)}d.textContent=t;d.style.display="flex"}
+function unbusy(){var d=document.getElementById("busyv");if(d)d.style.display="none"}
 function chkUpd(){if(!navigator.onLine)return;fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=String(v||"").trim();if(v&&v!==BUILD)upd()}).catch(function(){})}
 /* owner update from inside review: come back to the same step without the password (only right after «اضغط للتحديث») */
 (function(){var f=null;try{f=JSON.parse(sessionStorage.getItem("a_upd")||"null");sessionStorage.removeItem("a_upd")}catch(e){}
-  if(f&&Date.now()-f.t>180000)f=null;
+  if(f&&Date.now()-f.t>180000)f=null;if(f)setTimeout(function(){busy("… جاري الرجوع إلى وضع المدير")},0);
   var go=function(){aInit();var once=aauth.onAuthStateChanged(function(u){if(typeof once==="function")once();
-    if(!u)return;if(!f||String(u.email||"").toLowerCase()!==AEMAIL){aauth.signOut().catch(function(){});return}
-    aload().then(function(){if(AJ&&AJ.op[f.n]){aopen(f.n);if(A&&f.i<A.job.steps.length){A.i=f.i;aview()}}}).catch(function(){aout("افتح وضع المدير من جديد")})})};
+    if(!u){unbusy();return}if(!f||String(u.email||"").toLowerCase()!==AEMAIL){unbusy();aauth.signOut().catch(function(){});return}
+    if(f.n==null)AHOME=1;aload().then(function(){if(f.n!=null&&AJ&&AJ.op[f.n]){aopen(f.n);if(A&&f.i<A.job.steps.length){A.i=f.i;aview()}}unbusy()}).catch(function(){unbusy();aout("افتح وضع المدير من جديد")})})};
   var w=setInterval(function(){if(booted||!f){clearInterval(w);setTimeout(go,f?300:0)}},200)})();
 setTimeout(chkUpd,3000);setInterval(chkUpd,120000);window.addEventListener("online",chkUpd);
 if(/[?&]u=/.test(location.search))history.replaceState(null,"",location.pathname);
