@@ -59,6 +59,8 @@ td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;lette
 input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-security:none}
 #bat{position:fixed;top:0;left:0;right:0;z-index:70;background:#b00020;color:#fff;text-align:center;font-size:24px;font-weight:700;padding:10px;display:none}
 #wm{position:fixed;left:0;top:0;pointer-events:none;z-index:50;font-size:26px;font-weight:700;color:#6F0A42;opacity:.13;white-space:nowrap;direction:ltr;transition:transform 6s linear}
+.ed{outline:2px dashed #b00020;outline-offset:2px;border-radius:6px;padding:0 4px;min-width:34px;display:inline-block;background:#FFF8FB;-webkit-user-select:text;user-select:text}
+.ed:empty:before{content:attr(data-ph);color:#aaa}.chipe{display:inline-block;margin:4px;padding:6px 10px;border:2px solid var(--line);border-radius:22px}
 </style></head><body>
 <div id="app"></div><div id="bat"></div><div id="wm"></div><div id="ov"><div class="box" id="ovb"></div></div>
 <script src="config.js"></script><script src="fb.js"></script>
@@ -66,7 +68,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.14",BUILD="1798279303";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.15",BUILD="1798280061";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -200,57 +202,50 @@ function aopen(n){var best=AJ.op[n];if(!best)return;
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
   var tt=A.job.title||TITLES[A.job.tid]||"";return(tt?'<div style="background:#6F0A42;color:#fff;padding:8px 22px;font-size:22px;font-weight:700">'+esc(tt)+'</div>':'')+'<div style="background:#b00020;color:#fff;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>وضع المدير · '+esc(A.job.code||"")+'</b><span>الخطوة '+(A.i+1)+' من '+n+' · '+st+'</span>'+(A.ed?'<span style="background:#fff3;border-radius:20px;padding:2px 12px">تعديلات غير محفوظة</span>':'')+'<button data-ahome="1" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الصفحة الرئيسية للمدير</button><button data-aexit="1" style="width:auto;padding:6px 16px;font-size:18px;background:#3a0a1e;color:#fff;border:2px solid #fff;border-radius:20px;font-weight:700">🚪 خروج من وضع المدير</button></div>'}
-function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d?d.v:{},fa:[]};
+function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?(A.job.fix||{})[s.sid||("#"+A.i)]||{}:{},R={go:null,v:d?Object.assign({},d.v,Object.keys(FX0).reduce(function(o,k){o[k]=FX0[k].v;return o},{})):{},fa:[]};
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
-  h+='<div style="pointer-events:none'+(s.skip?';opacity:.45':'')+'">'+stepHtml(s,R,A.job)+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
+  FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=A.inl&&d?{v:d.v||{},fx:(A.job.fix||{})[s.sid||("#"+A.i)]||{}}:null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
+  if(A.inl&&d)sh+='<div class="card"><div class="fld"><label>سبب تصحيح القراءات (إن غيّرت رقماً)</label><input id="i_why" style="direction:rtl;text-align:right"></div></div>';
+  h+='<div style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
-      return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+(ph?'':'<button class="sec" data-afx="'+esc(k)+'" style="width:auto;padding:6px 16px">✏️ صحّح</button>')+'</div>'}).join("")+'</div>'}
+      return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
+  if(A.inl){h+='</div><div class="bar"><button class="pri" id="i_ok">✓ انتهيت من التعديل</button><button class="sec" id="i_no">إلغاء</button></div>';$("app").innerHTML=h;wm();
+    $("i_no").onclick=function(){A.inl=false;aview()};$("i_ok").onclick=function(){inlSave(s)};return}
   h+='</div><div class="bar" style="flex-wrap:wrap">'+
     '<button class="sec" id="a_p"'+(A.i>0?'':' disabled')+'>▶ السابقة</button>'+
-    '<button class="sec" id="a_e">✏️ تعديل الخطوة</button>'+
+    '<button class="sec" id="a_e">✏️ عدّل هنا</button>'+
     '<button class="sec" id="a_s">'+(s.skip?'↩ أظهرها للعامل':'⏭ تخطَّ هذه الخطوة (لن تظهر للعامل)')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
-    '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
+    '<div style="flex-basis:100%;font-size:17px;color:#7d6672;text-align:center">«عدّل هنا» يجعل كل نص على الصفحة، وكل قراءة سجّلها العامل، قابلاً للكتابة في مكانه · «✏️ صحّح» بجانب كل رقم سجّله العامل</div>'+
     '<button class="sec" id="a_u">🔄 اضغط للتحديث <small style="opacity:.75">· الآن: '+esc(VER)+'</small></button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم للعامل':'سلّم للعامل')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
-  $("a_e").onclick=function(){aedit()};
-  document.querySelectorAll("[data-afx]").forEach(function(b){b.onclick=function(){afix(s,d,b.dataset.afx)}});
+  $("a_e").onclick=function(){A.inl=true;aview()};
+
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
   $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){if(A.ed){ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
     goUpd()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
-/* owner correction of a reading: original stays in st_in; the fix rides on the job (j.fix) + st_log; the R&D app applies it to the record */
-function afix(s,d,k){var f=(s.fields||[]).find(function(x){return x.id===k})||{label:k},v=d.v[k],key=s.sid||("#"+A.i),cur=((A.job.fix||{})[key]||{})[k];
-  ask('<p style="font-size:21px"><b>تصحيح: '+esc(f.label)+'</b></p><p>سجّل العامل: <b>'+esc(Array.isArray(v)?v.join("، "):v)+'</b></p>'+
-    '<div class="fld"><label>الرقم الصحيح</label><input id="fx_v" '+TXI+' value="'+esc(cur?cur.v:"")+'"></div><div class="fld"><label>السبب (قصير)</label><input id="fx_w" '+TXI+' value="'+esc(cur?cur.why:"")+'"></div>',"احفظ التصحيح","إلغاء",function(y){
-    if(!y)return;var nv=dig(($("fx_v")||{}).value||"").trim(),why=(($("fx_w")||{}).value||"").trim();if(!nv){aview();return}
-    var fx=A.job.fix=A.job.fix||{};fx[key]=fx[key]||{};fx[key][k]={v:nv,old:v,why:why,at:Date.now(),label:f.label||k};A.ed=true;
-    A.fx.push({sid:s.sid||"",i:A.i,f:k,label:f.label,old:v,v:nv,why:why,at:Date.now()});aview()})}
-function toastA(t){var d=document.createElement("div");d.textContent=t;d.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1b7a3a;color:#fff;padding:10px 22px;border-radius:24px;font-size:20px;z-index:99";document.body.appendChild(d);setTimeout(function(){d.style.display="none"},3000)}
+function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){return dig(x).trim().replace(",",".")};
+  document.querySelectorAll("[data-ep]").forEach(function(e){var p=e.dataset.ep.split("."),t=e.textContent.replace(/\s+/g," ").trim();
+    if(p[0]==="name"){if(t)c.name=t}
+    else if(p[0]==="do")c.do[+p[1]]=t;
+    else if(p[0]==="dur"){var d=parseFloat(num(t));if(d>0)c.dur=d;else delete c.dur}
+    else if(p[0]==="mats"){if(p[2]==="1"){if(num(t))c.mats[+p[1]][1]=num(t)}else c.mats[+p[1]][2]=t}
+    else if(p[0]==="al"){var a=c.al[+p[1]];if(p[2]==="m"){var m=parseFloat(num(t));if(m>=0)a.m=m}else if(p[2]==="txt"){if(t)a.txt=t}else if(p[2]==="it"&&num(t))a.it[+p[3]][1]=num(t)}
+    else if(p[0]==="fields"){var f=c.fields[+p[1]];if(p[2]==="label"){if(t)f.label=t}else if(p[2]==="hint"){if(t)f.hint=t;else delete f.hint}else if(p[2]==="opts"&&t)f.opts[+p[3]]=t}});
+  if(c.do)c.do=c.do.filter(function(x){return x});
+  var key=s.sid||("#"+A.i),why=(($("i_why")||{}).value||"").trim();
+  document.querySelectorAll("[data-rv]").forEach(function(e){var k=e.dataset.rv,nv=dig(e.value).trim(),ov=e.dataset.ro,fx=A.job.fix=A.job.fix||{},cur=(fx[key]||{})[k],was=cur?cur.v:ov;if(nv===was)return;
+    var f=(c.fields||[]).find(function(x){return x.id===k})||{label:k};fx[key]=fx[key]||{};
+    if(nv===ov||!nv)delete fx[key][k];else fx[key][k]={v:nv,old:ov,why:why||"تعديل المدير",at:Date.now(),label:f.label||k,by:"المدير"};
+    A.ed=true;A.fx.push({sid:s.sid||"",i:A.i,f:k,label:f.label||k,old:ov,v:nv,why:why,at:Date.now()})});
+  A.inl=false;if(JSON.stringify(c)!==b){Object.keys(s).forEach(function(k){delete s[k]});Object.assign(s,c);aLog(b,s)}aview()}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
-function aedit(){var s=A.job.steps[A.i],h=aBar()+'<div class="main"><div class="card"><div class="sname" style="font-size:24px">تعديل الخطوة</div>';
-  h+='<div class="fld"><label>اسم الخطوة</label><input id="e_nm" '+TXI+' value="'+esc(s.name||"")+'"></div>';
-  h+='<div class="fld"><label>ما تفعله (كل سطر = نقطة)</label><textarea id="e_do" rows="'+Math.max(3,(s.do||[]).length+1)+'" style="width:100%;font:inherit;font-size:20px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;-webkit-user-select:text;user-select:text">'+esc((s.do||[]).join("\n"))+'</textarea></div>';
-  if(s.mats&&s.mats.length){h+='<div class="fld"><label>المواد (الرمز ثابت، عدّل الكمية والوحدة)</label>';s.mats.forEach(function(m,k){h+='<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><b style="min-width:90px;color:var(--p);font-family:Arial" dir="ltr">'+esc(m[0])+'</b>'+(m[3]?'<span style="min-width:120px;color:#555">'+esc(m[3])+'</span>':'')+'<input data-mq="'+k+'" value="'+esc(m[1])+'" inputmode="decimal" style="flex:1"><input data-mu="'+k+'" value="'+esc(m[2]||"")+'" '+TXI.slice(0,-1)+';width:110px"></div>'});h+='</div>'}
-  h+='<div class="fld"><label>المدة بالدقائق (فارغ = بلا عدّاد)</label><input id="e_du" inputmode="numeric" value="'+esc(s.dur||"")+'"></div>';
-  if(s.al&&s.al.length){h+='<div class="fld"><label>التنبيهات (الدقيقة · النص)</label>';s.al.forEach(function(a,j){h+='<div style="display:flex;gap:10px;margin:6px 0"><input data-am="'+j+'" value="'+esc(a.m)+'" inputmode="decimal" style="width:110px"><input data-at="'+j+'" '+TXI+' value="'+esc(a.txt||"")+'"></div>';
-    (a.it||[]).forEach(function(m,k){h+='<div style="display:flex;gap:10px;align-items:center;margin:4px 30px 4px 0"><b dir="ltr" style="min-width:90px;color:var(--p);font-family:Arial">'+esc(m[0])+'</b><input data-aq="'+j+'_'+k+'" value="'+esc(m[1])+'" inputmode="decimal" style="flex:1"><span>'+esc(m[2]||"")+'</span></div>'})});h+='</div>'}
-  if(s.fields&&s.fields.length){h+='<div class="fld"><label>الأسئلة (السؤال · الشرح تحته · إجباري)</label>';s.fields.forEach(function(f,k){h+='<div style="border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0"><input data-fl="'+k+'" '+TXI+' value="'+esc(f.label||"")+'"><input data-fh="'+k+'" '+TXI.slice(0,-1)+';margin-top:6px;font-size:18px" placeholder="شرح تحت السؤال" value="'+esc(f.hint||"")+'"><label style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="checkbox" data-fr="'+k+'" style="width:28px;height:28px"'+(f.req?' checked':'')+'> إجباري</label></div>'});h+='</div>'}
-  h+='</div></div><div class="bar"><button class="pri" id="e_ok">حفظ التعديل</button><button class="sec" id="e_no">إلغاء</button></div>';
-  $("app").innerHTML=h;
-  $("e_no").onclick=function(){aview()};
-  $("e_ok").onclick=function(){var b=JSON.stringify(s),v=function(q){var e=document.querySelector(q);return e?e.value:""},num=function(x){x=dig(x).trim().replace(",",".");return x};
-    s.name=v("#e_nm").trim()||s.name;s.do=v("#e_do").split("\n").map(function(x){return x.trim()}).filter(Boolean);
-    (s.mats||[]).forEach(function(m,k){m[1]=num(v('[data-mq="'+k+'"]'))||m[1];m[2]=v('[data-mu="'+k+'"]').trim()});
-    var du=parseFloat(num(v("#e_du")));if(du>0)s.dur=du;else delete s.dur;
-    (s.al||[]).forEach(function(a,j){var m=parseFloat(num(v('[data-am="'+j+'"]')));if(m>=0)a.m=m;a.txt=v('[data-at="'+j+'"]').trim()||a.txt;(a.it||[]).forEach(function(it,k){it[1]=num(v('[data-aq="'+j+'_'+k+'"]'))||it[1]})});
-    (s.fields||[]).forEach(function(f,k){f.label=v('[data-fl="'+k+'"]').trim()||f.label;var hh=v('[data-fh="'+k+'"]').trim();if(hh)f.hint=hh;else delete f.hint;var c=document.querySelector('[data-fr="'+k+'"]');if(c)f.req=c.checked?1:0});
-    if(JSON.stringify(s)!==b)aLog(b,s);aview()}}
 function asave(home){if(!A)return;if(!A.ed)return home?ahome():aout("");
   ask("<p>حفظ "+(A.log.length+A.fx.length)+" تعديل وتسليم الخطوات للعامل؟</p>","احفظ وسلّم","رجوع",function(y){if(!y)return;var X=A;
     afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
@@ -359,33 +354,43 @@ function render(){if(!S.worker)return;pickJob();
     $("app").innerHTML=h;top_();jbind();bind(s,R);tick();return}
   S.run=null;S.cur=null;$("app").innerHTML=h+'</div>';top_();jbind()}
 function jbind(){document.querySelectorAll("[data-jt]").forEach(function(b){b.onclick=function(){selJob(b.dataset.jt)}});tick()}
+var EDM=false,EDV=null,FXN=null;
+function fxNote(x){if(!x)return"";var t=new Date(x.at);return'<div style="font-size:16px;color:#b00020;margin-top:4px">✏️ عدّلها '+esc(x.by||"المدير")+' · '+("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)+" "+hm(x.at)+' · القيمة الأساسية: '+esc(Array.isArray(x.old)?x.old.join("، "):x.old)+'</div>'}/* EDV = {v: worker readings, fx: owner fixes} of the step being edited */function ed(p,t,ph){return'<span class="ed" contenteditable="true" data-ep="'+p+'"'+(ph?' data-ph="'+esc(ph)+'"':'')+'>'+esc(t==null?"":t)+'</span>'}
 function stepHtml(s,R,job){var h='';
-    nmJob(job);h+='<div class="card"><div class="sname">'+tc(s.name)+'</div>';
-    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x){return'<li>'+tc(x)+'</li>'}).join("")+'</ol>';
+    nmJob(job);h+='<div class="card"><div class="sname">'+(EDM?ed("name",s.name):tc(s.name))+'</div>';
+    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x,i){return'<li>'+(EDM?ed("do."+i,x):tc(x))+'</li>'}).join("")+'</ol>';
     h+='</div>';
     if(s.sid==="weigh"&&job.wt){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
-    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q"><bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px">✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
-    if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(R.go?"":fmt(s.dur*60))+'</div>';
+    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q">'+(EDM?ed("mats."+k+".1",m[1])+' '+ed("mats."+k+".2",m[2]||""):'<bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||""))+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px">✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
+    if(EDM&&!s.dur)h+='<div class="card"><div class="timer" style="font-size:30px">⏱ '+ed("dur","","فارغ = بلا عدّاد")+' د</div></div>';
+    if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(EDM?'▶ ابدأ · '+ed("dur",s.dur)+' د':(R.go?"":fmt(s.dur*60)))+'</div>';
       if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
           var det=f&&!ok?alDo(s,a):"";
-          return'<div class="'+(ok?"f":"")+'"'+(f&&!ok?' style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px"':'')+'>'+(ok?"✓ ":"⏰ ")+(R.go?hm(R.go+a.m*60000):"+"+a.m+" د")+' · '+tc(a.txt)+(ok?' · نُفّذت '+esc(ok):'')+
+          return'<div class="'+(ok?"f":"")+'"'+(f&&!ok?' style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px"':'')+'>'+(ok?"✓ ":"⏰ ")+(EDM?"+"+ed("al."+j+".m",a.m)+" د":(R.go?hm(R.go+a.m*60000):"+"+a.m+" د"))+' · '+(EDM?ed("al."+j+".txt",a.txt):tc(a.txt))+(ok?' · نُفّذت '+esc(ok):'')+
             (det?'<div style="font-size:18px;margin:6px 0">'+tc(det)+'</div>':'')+
-            (a.it&&a.it.length?'<div style="margin-top:6px">'+a.it.map(function(m,k){var d=R.v["ok_a"+j+"_"+k];return'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;border:1px solid #E7CADB;border-radius:12px;padding:8px 10px;margin:6px 0"><div style="font-size:20px"><b>'+tcode(m[0],m[3])+'</b> · <b>'+esc(m[1])+' '+esc(m[2])+'</b></div>'+(d?'<span style="color:#2e7d32;font-size:18px">✓ أُضيفت '+esc(d)+'</span>':(f?'<button class="pri" data-ai="'+j+'_'+k+'" style="width:auto;padding:8px 16px">✓ أضفتها</button>':''))+'</div>'}).join("")+'</div>':
+            (a.it&&a.it.length?'<div style="margin-top:6px">'+a.it.map(function(m,k){var d=R.v["ok_a"+j+"_"+k];return'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;border:1px solid #E7CADB;border-radius:12px;padding:8px 10px;margin:6px 0"><div style="font-size:20px"><b>'+tcode(m[0],m[3])+'</b> · <b>'+(EDM?ed("al."+j+".it."+k+".1",m[1]):esc(m[1]))+' '+esc(m[2])+'</b></div>'+(d?'<span style="color:#2e7d32;font-size:18px">✓ أُضيفت '+esc(d)+'</span>':(f?'<button class="pri" data-ai="'+j+'_'+k+'" style="width:auto;padding:8px 16px">✓ أضفتها</button>':''))+'</div>'}).join("")+'</div>':
             (f&&!ok?'<button class="pri" data-ak="'+j+'" style="margin-top:6px">✓ نفّذتها</button>':''))+'</div>'}).join("")+'</div>';
         if(need)h+='<div style="color:#b00020;font-size:17px;margin-top:8px">أكّد كل ما يطلبه التنبيه (الزر الأخضر بجانبه) قبل «تم».</div>'}
       h+='</div>'}
-    if(s.fields&&s.fields.length){h+='<div class="card">';s.fields.forEach(function(f){h+=fld(f,R)});if(s.fields.some(function(f){return f.id==="scl_e"}))h+='<div id="sclchk" class="hint" style="font-size:20px">'+sclTxt(R)+'</div>';h+='</div>'}
+    if(s.fields&&s.fields.length){h+='<div class="card">';s.fields.forEach(function(f,k){h+=fld(f,R,EDM?k:null)});if(s.fields.some(function(f){return f.id==="scl_e"}))h+='<div id="sclchk" class="hint" style="font-size:20px">'+sclTxt(R)+'</div>';h+='</div>'}
   return h}
 function sclTxt(R){var n=function(x){return parseFloat(String(R.v[x]==null?"":R.v[x]).replace(",","."))},k=n("scl_k"),r=n("scl_r"),e=n("scl_e");if(isNaN(k)||isNaN(r)||isNaN(e))return"";var w=r-e,d=Math.round((w-k)*10)/10;
   return"الميزان − الكيس الفارغ = "+(Math.round(w*10)/10)+" غ · المكتوب "+k+" غ · "+(Math.abs(d)<=Math.max(2,k*0.005)?"✓ الميزان صحيح":"⚠ فرق "+d+" غ: أعد الوزن، وإن بقي الفرق أبلغ المدير")}
 function fmt(sec){var n=sec<0,a=Math.abs(sec),h=Math.floor(a/3600),m=Math.floor(a%3600/60),x=a%60;return(n?"+":"")+(h?h+":":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
-function fld(f,R){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req} */
+function fld(f,R,ek){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req}; ek = index when the owner edits in place */
+  if(ek!=null){var e='<div class="fld"><label>'+ed("fields."+ek+".label",f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label><div class="hint">'+ed("fields."+ek+".hint",f.hint||"","شرح تحت السؤال")+'</div>';
+    if(f.type==="one"||f.type==="many")e+='<div class="chips">'+(f.opts||[]).map(function(o,i){return'<span class="chipe">'+ed("fields."+ek+".opts."+i,o)+'</span>'}).join("")+'</div>';
+    else if(f.type!=="photo"&&!EDV)e+='<input disabled>';
+    if(EDV&&EDV.v[f.id]!=null&&f.type!=="photo"){var o=EDV.v[f.id],ov=Array.isArray(o)?o.join("، "):String(o),fx=EDV.fx[f.id],cv=fx?fx.v:ov;
+      e+='<input data-rv="'+esc(f.id)+'" data-ro="'+esc(ov)+'" value="'+esc(cv)+'" style="outline:2px dashed #b00020;outline-offset:2px;background:#FFF8FB">'+fxNote(fx)}
+    return e+'</div>'}
   var v=R.v[f.id],h='<div class="fld"><label>'+tc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
   if(f.type==="one"||f.type==="many")h+='<div class="chips">'+(f.opts||[]).map(function(o){var on=f.type==="one"?v===o:(v||[]).indexOf(o)>=0;return'<button data-f="'+esc(f.id)+'" data-o="'+esc(o)+'" class="'+(on?"on":"")+'">'+esc(o)+'</button>'}).join("")+'</div>';
   else if(f.type==="photo")h+='<div class="photo">'+(v||[]).map(function(p){return'<img src="'+p+'">'}).join("")+'</div><button class="sec" data-ph="'+esc(f.id)+'">📷 صورة</button>';
   else h+='<input data-in="'+esc(f.id)+'" '+(f.type==="num"?'inputmode="decimal"':'')+' value="'+esc(v==null?"":v)+'">';
+  if(FXN&&FXN[f.id])h+=fxNote(FXN[f.id]);
   return h+'</div>'}
 /* the instruction sentence that belongs to an alarm (e.g. «الطيّة 1 عند 30 د: … وزّع التين والجوز …») */
 function alDo(s,a){var k=String(a.txt||"").replace(/^\d+\s*د:\s*/,"").split(/[·(]/)[0].trim();if(!k)return"";var out=[];
