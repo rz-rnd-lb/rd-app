@@ -66,7 +66,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.7",BUILD="1798277139";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.8",BUILD="1798277299";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -154,7 +154,7 @@ function admin(msg){$("app").innerHTML=box('<div style="font-size:20px">إدار
    steps not yet done, and writes the job once at hand-over, with a change log. Locks after 2 minutes idle. */
 var AEMAIL="admin@rd-station.local",aapp=null,aauth=null,afs=null,A=null,aLast=0,AIDLE=0;/* idle lock OFF (Riyad 26-12, during review work); restore 120000 when he says */
 function aInit(){if(aapp)return;aapp=fb.initializeApp(window.RD_FB_CONFIG,"stadmin");aauth=aapp.auth();afs=aapp.firestore();
-  try{aauth.setPersistence(fb.auth.Auth.Persistence.NONE).catch(function(){})}catch(e){}}
+  try{aauth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function(){})}catch(e){}}
 function amenu(){A=null;$("app").innerHTML=box('<div style="font-size:20px">للمسؤول فقط</div>'+
    '<button class="pri" id="am1" '+W380+'>مراجعة خطوات العجنة</button>'+
    '<button class="sec" id="am2" '+W380+'>إدارة الجهاز</button>'+
@@ -202,13 +202,14 @@ function aview(){if(!A)return;var s=A.job.steps[A.i],d=aDone(A.i),R={go:null,v:d
     '<button class="sec" id="a_s"'+(d?' disabled':'')+'>'+(d?'🔒 ':'')+(s.skip?'↩ أظهرها لزينب':'⏭ أخفِها عن زينب')+'</button>'+
     '<button class="sec" id="a_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button>'+
     '<div style="flex-basis:100%;font-size:17px;color:'+(d?'#b00020':'#7d6672')+';text-align:center">'+(d?'🔒 هذه الخطوة أنهتها زينب: لا تُعدَّل ولا تُخفى. التصحيح يكون من تطبيق R&D.':'«تعديل الخطوة» يغيّر النص والكميات والمدة والأسئلة · «أخفِها عن زينب» تجعل زينب لا ترى هذه الخطوة')+'</div>'+
-    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
+    (AJ&&AJ.op.length>1&&!A.ed?'<button class="sec" id="a_j">↩ العجنة الأخرى</button>':'')+'<button class="sec" id="a_u">🔄 اضغط للتحديث</button>'+'<button class="pri" id="a_ok">✅ '+(A.ed?'احفظ وسلّم لزينب':'سلّم لزينب')+'</button>'+
     (A.ed?'<button class="sec" id="a_x">خروج بلا حفظ</button>':'')+'</div>';
   $("app").innerHTML=h;wm();
   $("a_p").onclick=function(){A.i--;aview()};$("a_n").onclick=function(){A.i++;aview()};
   $("a_e").onclick=function(){if(!d)aedit()};
   $("a_s").onclick=function(){if(d)return;var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
-  $("a_ok").onclick=function(){asave()};if($("a_j"))$("a_j").onclick=function(){aLast=Date.now();apick()};
+  $("a_ok").onclick=function(){asave()};$("a_u").onclick=function(){if(A.ed){ask("<p>عندك تعديلات غير محفوظة. احفظها أو اخرج بلا حفظ قبل التحديث.</p>","حسناً",null,function(){});return}
+    try{sessionStorage.setItem("a_upd",JSON.stringify({n:A.n,i:A.i,t:Date.now()}))}catch(e){}goUpd()};if($("a_j"))$("a_j").onclick=function(){aLast=Date.now();apick()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
@@ -423,6 +424,13 @@ function goUpd(){var b=document.getElementById("upb");if(b)b.textContent="… ج
   if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));
   Promise.all(p).catch(function(){}).then(function(){location.replace(location.pathname+"?u="+Date.now())})}
 function chkUpd(){if(!navigator.onLine)return;fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=String(v||"").trim();if(v&&v!==BUILD)upd()}).catch(function(){})}
+/* owner update from inside review: come back to the same step without the password (only right after «اضغط للتحديث») */
+(function(){var f=null;try{f=JSON.parse(sessionStorage.getItem("a_upd")||"null");sessionStorage.removeItem("a_upd")}catch(e){}
+  if(f&&Date.now()-f.t>180000)f=null;
+  var go=function(){aInit();var once=aauth.onAuthStateChanged(function(u){if(typeof once==="function")once();
+    if(!u)return;if(!f||String(u.email||"").toLowerCase()!==AEMAIL){aauth.signOut().catch(function(){});return}
+    aload().then(function(){if(AJ&&AJ.op[f.n]){aopen(f.n);if(A&&f.i<A.job.steps.length){A.i=f.i;aview()}}}).catch(function(){aout("افتح وضع المدير من جديد")})})};
+  var w=setInterval(function(){if(booted||!f){clearInterval(w);setTimeout(go,f?300:0)}},200)})();
 setTimeout(chkUpd,3000);setInterval(chkUpd,120000);window.addEventListener("online",chkUpd);
 if(/[?&]u=/.test(location.search))history.replaceState(null,"",location.pathname);
 </script></body></html>
