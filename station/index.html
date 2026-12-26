@@ -60,7 +60,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 2.6",BUILD="1798190665";
+var EMAIL="tablet1@rd-station.local",VER="محطة 2.7",BUILD="1798263813";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -240,8 +240,8 @@ function loadRun(){try{S.run=JSON.parse(localStorage.getItem("st_run")||"null")}
 function saveRun(){localStorage.setItem("st_run",JSON.stringify(S.run))}
 
 /* a step counts as done if it was done in ANY job of the same trial and batch (a resend or an update never makes the worker redo it) */
-function same(id,j){var x=(S.jobs||{})[id];return !!x&&x.tid===(j.tid||"")&&x.b===(j.b||"")&&(!x.test||j.test)}
-function skey(j,k){var s=j.steps[k]||{};return(j.tid||"")+"|"+(j.b||"")+"|"+(s.sid||("i"+k))}
+function same(id,j){if(j.test)return id===j._id;var x=(S.jobs||{})[id];return !!x&&!x.test&&x.tid===(j.tid||"")&&x.b===(j.b||"")}
+function skey(j,k){var s=j.steps[k]||{};return(j.test?"T"+j._id+"|":"")+(j.tid||"")+"|"+(j.b||"")+"|"+(s.sid||("i"+k))}
 function sdone(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var sid=(j.steps[k]||{}).sid;if(!sid)return false;
   return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
 function curStep(){var j=S.job;if(!j||!j.steps)return null;
