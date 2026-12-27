@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.24",BUILD="1798350473";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.25",BUILD="1798350653";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -346,7 +346,15 @@ function jmats(j){var o=[],seen={},W=((j.steps||[]).find(function(s){return s.si
     /* a material without a system code (e.g. dates) is still checked, by its name */
     if(!k&&!/^\d/.test(c)&&nm&&!/بادئ|ماء/.test(nm)){k="inc";c="x"+Array.from(nm).reduce(function(h,ch){return(h*31+ch.charCodeAt(0))%1e9},7)}
     if(!k||seen[c])return;seen[c]=1;if(c.charAt(0)!=="x"){W.forEach(function(x){if(x[0]===m[0]&&x[3])sm=x[3]});if(!sm&&NAMES[j.tid])sm=NAMES[j.tid][m[0]]||""}
-    o.push({c:c,n:nm,s:sm,k:k})});return o}
+    o.push({c:c,n:nm,s:sm,k:k})});
+  /* jobs on the tablet carry no code table (it stays in the R&D app): read the materials from their names */
+  if(!(j.map||[]).length){var all=W.slice();(j.steps||[]).forEach(function(s){(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){all.push(m)})})});
+    all.forEach(function(m){var nm=String(m[3]||(NAMES[j.tid]||{})[m[0]]||"").trim(),k="",c="",n=nm;if(!nm||/ماء|بادئ/.test(nm))return;
+      if(/طحين/.test(nm)){k="fl";if(/كامل/.test(nm)){c="106220";n=nm}else if(/جودر/.test(nm)){c="106294";n=nm}else{c="106239";n="Traditional Flour - Pizza"}}
+      else if(/ملح/.test(nm)){k="salt";c="salt"}else if(/خميرة/.test(nm)){k="yst";c="yst"}
+      else{k="inc";n=nm.replace(/\s*(للهرس|للطيّ|للطي|منقوع)$/,"").trim();c="x"+Array.from(n).reduce(function(h,ch){return(h*31+ch.charCodeAt(0))%1e9},7)}
+      if(seen[c])return;seen[c]=1;o.push({c:c,n:n,s:k==="inc"?n:"",k:k})})}
+  return o}
 function jStarted(j){return(j.steps||[]).some(function(s,k){if(!s||DPS[s.sid])return false;var R=(S.runs||{})[skey(j,k)];return sdone0(j,k)||!!(R&&(R.go||Object.keys(R.v||{}).length))})}
 /* flour check (Riyad «ثبت» 27-12): approved text, frozen */
 var FLOURS=["إكسترا تاج","إكسترا بقاليان","زيرو تاج","زيرو بقاليان","سيلفر بلاتينوم","غيره"];
