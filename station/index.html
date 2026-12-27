@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.27",BUILD="1798366387";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.28",BUILD="1798367397";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -191,10 +191,14 @@ var AJ=null;
 /* two doughs on the tablet: the owner picks which one to review; each shows all its steps and readings */
 function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · '+(AJ.op.length?'على التابليت '+AJ.op.length+' عجنات مفتوحة':'لا توجد عجنة مفتوحة على التابليت')+'</b></div><div class="main">';
   AJ.op.forEach(function(o,n){var d=adone(o),t=o.j.steps.length,dn=o.j.steps.filter(function(s,k){return d[s.sid||""]||d["#"+k]}).length,nx=o.j.steps.find(function(s,k){return !s.skip&&!(d[s.sid||""]||d["#"+k])});
-    h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button></div>'});
-  var M=aDPmem();if(M.length||(AJ.lib||[]).length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button>'+((AJ.lib||[]).length?'<button class="sec" id="a_d6" style="margin-top:10px">↩ عجنة أخرى (الخطوة «اختر النكهة»)</button>':'')+'</div>'+h.slice(h.indexOf('<div class="main">')+18);
+    h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button><button class="sec" data-ac="'+n+'" style="margin-top:8px">🏁 أغلق هذه العجنة</button></div>'});
+  var M=aDPmem();if(M.length||(AJ.lib||[]).length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(!AJ.op.length?'لا توجد عجنة مفتوحة بعد: افتح التحضير، واختر النكهة في الخطوة «اختر النكهة».':AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button>'+((AJ.lib||[]).length?'<button class="sec" id="a_d6" style="margin-top:10px">↩ عجنة أخرى (الخطوة «اختر النكهة»)</button>':'')+'</div>'+h.slice(h.indexOf('<div class="main">')+18);
   h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};if($("a_d6"))$("a_d6").onclick=function(){aLast=Date.now();aopenDP("flv")};
-  document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});$("a_q").onclick=function(){aout("")}}
+  document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});document.querySelectorAll("[data-ac]").forEach(function(b){b.onclick=function(){aLast=Date.now();aclose(AJ.op[+b.dataset.ac])}});$("a_q").onclick=function(){aout("")}}
+function aclose(o){if(!o)return;ask('<p>إغلاق «<b>'+esc(o.j.code||"")+'</b>»؟</p><p>تختفي عن العامل نهائياً. القراءات التي سُجّلت تبقى محفوظة.</p>',"🏁 أغلقها","رجوع",function(y){if(!y)return;
+    var ref=afs.collection("st_q").doc(o.id);ref.get({source:"server"}).then(function(d){if(!d.exists)throw{code:"chg"};var j=JSON.parse(d.data().__j),now=Date.now();j.closed=1;j.closedAt=now;j.closedBy="owner";
+      return ref.set({__j:JSON.stringify(j),at:now}).then(function(){return afs.collection("st_log").add({__j:JSON.stringify({kind:"close",job:o.id,code:j.code||"",tid:j.tid||"",b:j.b||"",at:now}),at:now}).catch(function(){})})}).then(function(){toastA("✓ أُغلقت");ahome()}).catch(function(){
+      ask("<p>تعذّر الإغلاق. تأكد من الإنترنت ثم أعد المحاولة.</p>","حسناً",null,function(){apick()})})})}
 /* doughs that will use today's prep page = open doughs with no step done after their own prep steps */
 function aDPmem(){var m=AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})});AJ.dpPrev=!m.length;return m.length?m:AJ.op.slice()}
 function aopenDP(go){var M=aDPmem(),mem=M.map(function(o){var j=JSON.parse(o.raw);fixJob(j);j._id=o.id;return j});
@@ -421,13 +425,13 @@ function dpFlour(m,sid,nb){return{sid:sid,name:nb?"فحص كيس طحين جدي
     {id:"coa",label:"الرطوبة في شهادة التحليل (COA) إن وُجدت",unit:"%",type:"num",req:0,hint:"اكتب رقماً واحداً فقط"},
     {id:"tf",label:"حرارة الطحين (داخل الكيس)",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"}]}}
 function dpSY(sl,ys){var d=["افحص قبل الوزن:"],F=[];
-  if(sl){d.push((d.length)+") الملح: جاف، ينساب بسهولة، بلا كتل ولا شوائب.");F.push({id:"salt",label:"الملح",unit:"",type:"one",opts:["جاف ينساب","متكتّل","رطب","فيه شوائب"],req:1})}
-  if(ys){d.push((d.length)+") الخميرة: الكيس مغلق بالفراغ وقاسٍ، غير منتفخ وغير مفتوح.");d.push((d.length)+") تاريخ انتهاء الخميرة.");
+  if(sl){d.push("الملح: جاف، ينساب بسهولة، بلا كتل ولا شوائب.");F.push({id:"salt",label:"الملح",unit:"",type:"one",opts:["جاف ينساب","متكتّل","رطب","فيه شوائب"],req:1})}
+  if(ys){d.push("الخميرة: الكيس مغلق بالفراغ وقاسٍ، غير منتفخ وغير مفتوح.");d.push("تاريخ انتهاء الخميرة.");
     F.push({id:"yst",label:"كيس الخميرة",unit:"",type:"one",opts:["مغلق بالفراغ وقاسٍ","طري أو منتفخ","مفتوح"],req:1});F.push({id:"yex",label:"تاريخ انتهاء الخميرة",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"})}
   d.push("أي حالة غير طبيعية = لا تستعمل المادة، وأبلغ المدير.");
   return{sid:"sy",name:sl&&ys?"فحص الملح والخميرة":(sl?"فحص الملح":"فحص الخميرة"),do:d,mats:[],dur:0,al:[],fields:F}}
 function dpInc(m){return{sid:"inc_"+m.c,name:"فحص "+(m.s||m.n),top:"المادة: "+(m.s&&m.s!==m.n?m.s+" · ":"")+m.n,
-  do:["افحص قبل الاستعمال:","1) النظر: لا عفن، لا حشرات، لا شوائب ولا قطع غريبة.","2) الشم: لا رائحة غريبة ولا زنخ.","3) تاريخ الانتهاء على الكيس.","أي حالة غير طبيعية = لا تستعمل المادة، وأبلغ المدير."],mats:[],dur:0,al:[],
+  do:["افحص قبل الاستعمال:","النظر: لا عفن، لا حشرات، لا شوائب ولا قطع غريبة.","الشم: لا رائحة غريبة ولا زنخ.","تاريخ الانتهاء على الكيس.","أي حالة غير طبيعية = لا تستعمل المادة، وأبلغ المدير."],mats:[],dur:0,al:[],
   fields:[{id:"lk",label:"بالنظر والشم",unit:"",type:"many",opts:["طبيعي","عفن","حشرات أو شوائب","رطب أو لزج","رائحة غريبة أو زنخ"],req:1,hint:"اختر كل ما ينطبق"},{id:"ex",label:"تاريخ الانتهاء",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"}]}}
 /* the dough's own material step keeps only its timed preparation (e.g. soaking the figs 45 min before mixing); the checks moved to «التحضير» */
 var DPX=/^(كل مادة تُفحص|الطحين:|الملح|الخميرة|أي حالة غير طبيعية)/;
@@ -453,10 +457,10 @@ function buildDP(){var real=S.real||S.open||[];S.real=real;
   if(P.core&&dpDone())dpCopy()}
 function dpSteps(mem){var st=[];
   ["prep","stw","str"].forEach(function(sid){for(var i=0;i<mem.length;i++){var s=(mem[i].steps||[]).find(function(x){return x.sid===sid});if(s){s=JSON.parse(JSON.stringify(s));delete s.skip;st.push(s);return}}});
-  var seen={},ord=[];mem.forEach(function(j){jmats(j).forEach(function(m){if(!seen[m.c]){seen[m.c]=1;ord.push(m)}})});
+  var seen={},ord=[],U={};mem.forEach(function(j){jmats(j).forEach(function(m){if(!seen[m.c]){seen[m.c]=1;ord.push(m)}if(j.code&&j._id!=="LIB"){U[m.c]=U[m.c]||[];if(U[m.c].indexOf(j.code)<0)U[m.c].push(j.code)}})});
   ord.filter(function(m){return m.k==="fl"}).forEach(function(m){st.push(dpFlour(m,"fl_"+m.c))});
   var sl=ord.some(function(m){return m.k==="salt"}),ys=ord.some(function(m){return m.k==="yst"});if(sl||ys)st.push(dpSY(sl,ys));
-  ord.filter(function(m){return m.k==="inc"}).forEach(function(m){st.push(dpInc(m))});
+  ord.filter(function(m){return m.k==="inc"}).forEach(function(m){var x=dpInc(m);if(U[m.c])x.top+=" · لعجنة: "+U[m.c].join("، ");st.push(x)});
   var by=mem.slice().sort(function(a,b){return((b.dpxAt||0)-(a.dpxAt||0))});
   return st.map(function(s){for(var i=0;i<by.length;i++){var o=(by[i].dpx||{})[s.sid];if(o)return JSON.parse(JSON.stringify(o))}return s})}
 function dpDone(){var P=S.DP;if(!P)return true;for(var k=0;k<P.core;k++)if(!sdone(P,k))return false;return true}
