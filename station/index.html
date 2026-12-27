@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.28",BUILD="1798367397";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.29",BUILD="1798387450";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -195,12 +195,13 @@ function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding
   var M=aDPmem();if(M.length||(AJ.lib||[]).length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(!AJ.op.length?'لا توجد عجنة مفتوحة بعد: افتح التحضير، واختر النكهة في الخطوة «اختر النكهة».':AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button>'+((AJ.lib||[]).length?'<button class="sec" id="a_d6" style="margin-top:10px">↩ عجنة أخرى (الخطوة «اختر النكهة»)</button>':'')+'</div>'+h.slice(h.indexOf('<div class="main">')+18);
   h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};if($("a_d6"))$("a_d6").onclick=function(){aLast=Date.now();aopenDP("flv")};
   document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});document.querySelectorAll("[data-ac]").forEach(function(b){b.onclick=function(){aLast=Date.now();aclose(AJ.op[+b.dataset.ac])}});$("a_q").onclick=function(){aout("")}}
-function aclose(o){if(!o)return;ask('<p>إغلاق «<b>'+esc(o.j.code||"")+'</b>»؟</p><p>تختفي عن العامل نهائياً. القراءات التي سُجّلت تبقى محفوظة.</p>',"🏁 أغلقها","رجوع",function(y){if(!y)return;
+function aclose(o,then){if(!o)return;ask('<p>إغلاق «<b>'+esc(o.j.code||"")+'</b>»؟</p><p>تختفي عن العامل نهائياً. القراءات التي سُجّلت تبقى محفوظة.</p>',"🏁 أغلقها","رجوع",function(y){if(!y)return;
     var ref=afs.collection("st_q").doc(o.id);ref.get({source:"server"}).then(function(d){if(!d.exists)throw{code:"chg"};var j=JSON.parse(d.data().__j),now=Date.now();j.closed=1;j.closedAt=now;j.closedBy="owner";
-      return ref.set({__j:JSON.stringify(j),at:now}).then(function(){return afs.collection("st_log").add({__j:JSON.stringify({kind:"close",job:o.id,code:j.code||"",tid:j.tid||"",b:j.b||"",at:now}),at:now}).catch(function(){})})}).then(function(){toastA("✓ أُغلقت");ahome()}).catch(function(){
-      ask("<p>تعذّر الإغلاق. تأكد من الإنترنت ثم أعد المحاولة.</p>","حسناً",null,function(){apick()})})})}
+      return ref.set({__j:JSON.stringify(j),at:now}).then(function(){return afs.collection("st_log").add({__j:JSON.stringify({kind:"close",job:o.id,code:j.code||"",tid:j.tid||"",b:j.b||"",at:now}),at:now}).catch(function(){})})}).then(function(){toastA("✓ أُغلقت");if(then)aread().then(then);else ahome()}).catch(function(){
+      ask("<p>تعذّر الإغلاق. تأكد من الإنترنت ثم أعد المحاولة.</p>","حسناً",null,function(){if(then)aview();else apick()})})})}
 /* doughs that will use today's prep page = open doughs with no step done after their own prep steps */
-function aDPmem(){var m=AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})});AJ.dpPrev=!m.length;return m.length?m:AJ.op.slice()}
+function jDay(j){var t0=new Date();t0.setHours(0,0,0,0);return(j.at||0)>=t0.getTime()}
+function aDPmem(){var m=AJ.op.filter(function(o){var d=adone(o);return jDay(o.j)&&!Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})});AJ.dpPrev=!m.length;return m}
 function aopenDP(go){var M=aDPmem(),mem=M.map(function(o){var j=JSON.parse(o.raw);fixJob(j);j._id=o.id;return j});
   if(!mem.length&&(AJ.lib||[]).length){var lj=JSON.parse(JSON.stringify(AJ.lib[0]));fixJob(lj);lj._id="LIB";mem=[lj];M=[]}if(!mem.length)return;
   nmJob(mem[0]);var day=dday(),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,nm:Object.assign({},NM),steps:dpSteps(mem),fix:{}};
@@ -219,13 +220,17 @@ function pnOf(L){return L.pn||PN[L.fk]||L.nm||L.fk}
 /* prep step «اختر النكهة» (Riyad 27-12): pick the flavour → its own page opens under the product name; come back here for the next dough */
 function aflv(){var L=AJ.lib||[],t0=new Date();t0.setHours(0,0,0,0);var today=AJ.op.filter(function(o){return(o.j.at||0)>=t0.getTime()&&!o.j.test});
   var h=aBar()+'<div class="main"><div class="card"><div class="sname">'+(A.i+1)+'. اختر النكهة</div><div style="font-size:19px">التحضير مسجّل. اختر نكهة العجنة: تُفتح لها صفحة خاصة باسم المنتج، بآخر وصفة مسجّلة لها. للعجنة التالية ارجع إلى هذه الخطوة واختر نكهة أخرى.</div></div>';
-  if(today.length)h+='<div class="card" style="background:#EEF7F0"><div style="font-size:19px"><b>عجنات اليوم:</b> '+today.map(function(o){return esc(o.j.code||"")}).join("، ")+'</div></div>';
-  L.forEach(function(x,k){h+='<div class="card"><div class="sname">'+esc(x.nm||x.fk)+'</div><div style="font-size:17px;color:#7d6672">'+esc(pnOf(x))+(x.qty?' · '+esc(x.qty):'')+'</div><button class="pri" data-nf="'+k+'" style="margin-top:10px">'+esc(x.nm||x.fk)+' ✓</button></div>'});
+  if(today.length)h+='<div class="card" style="background:#EEF7F0"><div class="sname" style="font-size:21px">عجنات اليوم</div>'+today.map(function(o){var n=AJ.op.indexOf(o),st=Object.keys(adone(o)).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"});return'<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><div style="flex:1;font-size:19px">'+esc(o.j.code||"")+(st?' · بدأت':'')+'</div>'+(st?'':'<button class="sec" data-fx="'+n+'" style="width:auto;padding:8px 14px">✕ ألغِها</button>')+'</div>'}).join("")+'</div>';
+  L.forEach(function(x,k){var cur=lcur(x),nd=today.filter(function(o){return o.j.tid===x.tid}).length;h+='<div class="card"'+(cur?'':' style="opacity:.6"')+'><div class="sname">'+esc(x.nm||x.fk)+'</div><div style="font-size:17px;color:#7d6672">'+esc(pnOf(x))+(x.qty?' · '+esc(x.qty):'')+'</div>'+(cur?'<button class="'+(nd?'sec':'pri')+'" data-nf="'+k+'" style="margin-top:10px">'+(nd?'✓ مفتوحة اليوم ('+nd+')':esc(x.nm||x.fk)+' ✓')+'</button>':'<div style="font-size:18px;margin-top:8px;color:#8a1538">⏸ وصفتها قديمة (قبل معايير 1.400 كغ)، فلا تُفتح قبل بطاقة جديدة لها.</div>')+'</div>'});
   if(!L.length)h+='<div class="card">لا توجد نكهات في المكتبة بعد: أرسلها من تطبيق R&D.</div>';
   h+='<div style="display:flex;gap:12px;margin-top:6px"><button class="sec" id="f_p"'+(A.i>0?'':' disabled')+'>▶ السابقة</button><button class="sec" id="f_n"'+(A.i<A.job.steps.length-1?'':' disabled')+'>التالية ◀</button></div>';
   h+='<button class="pri" id="a_ok" style="margin-top:12px">✅ سلّم للعامل</button></div>';aPut(h);
   $("f_p").onclick=function(){aLast=Date.now();A.i--;aview()};$("f_n").onclick=function(){aLast=Date.now();A.i++;aview()};$("a_ok").onclick=function(){asave()};
-  document.querySelectorAll("[data-nf]").forEach(function(b){b.onclick=function(){aLast=Date.now();anewPick(L[+b.dataset.nf])}})}
+  document.querySelectorAll("[data-nf]").forEach(function(b){b.onclick=function(){aLast=Date.now();var x=L[+b.dataset.nf],nd=today.filter(function(o){return o.j.tid===x.tid}).length;
+    if(!nd)anewPick(x);else ask('<p>«<b>'+esc(pnOf(x))+'</b>» مفتوحة اليوم ('+nd+').</p><p>هل تريد فعلاً عجنة ثانية منها؟</p>',"➕ عجنة ثانية","رجوع",function(y){if(y)anewPick(x);else aview()})}});
+  document.querySelectorAll("[data-fx]").forEach(function(b){b.onclick=function(){aLast=Date.now();aclose(AJ.op[+b.dataset.fx],function(){aopenDP("flv")})}})}
+/* a flavour card is pickable only when its recipe follows today's standard (1.400 kg loaf) */
+function lcur(x){return /1\.4(00)?\s*كغ/.test(String(x.qty||""))}
 function anewPick(L){var j=anewJob(L);
   ask('<p>عجنة جديدة: <b>'+esc(j.code)+'</b></p>'+(j.after?'<p>'+esc(j.after.txt)+'</p>':'')+'<p>تظهر للعامل بعد «التحضير»، وتعدّل خطواتها من الصفحة الرئيسية للمدير.</p>',"✓ افتحها","رجوع",function(y){if(!y)return;
     var ref=afs.collection("st_q").doc(j._id),now=Date.now();var x=JSON.parse(JSON.stringify(j));delete x._id;x.at=now;x.rev=1;x.edAt=now;var nr=JSON.stringify(x);
@@ -449,7 +454,7 @@ function wkOK(s,R){return(s.fields||[]).every(function(f){return !/^w_/.test(f.i
 function buildDP(){var real=S.real||S.open||[];S.real=real;
   if(window.NODP){S.DP=null;S.open=real;return}
   real.forEach(function(j){dpMat(j);fixWeigh(j)});
-  var day=dday(),mem=real.filter(function(j){return !jStarted(j)}),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,steps:[],nm:{}};
+  var day=dday(),mem=real.filter(function(j){return !jStarted(j)&&jDay(j)}),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,steps:[],nm:{}};
   S.jobs=S.jobs||{};S.jobs[P._id]={tid:"DP",b:day,test:0};
   if(mem.length){nmJob(mem[0]);P.nm=Object.assign({},NM);P.steps=dpSteps(mem)}
   P.core=P.steps.length;dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});
