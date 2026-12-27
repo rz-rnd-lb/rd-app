@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.29",BUILD="1798387450";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.30",BUILD="1798400022";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -402,7 +402,7 @@ function jmats(j){var o=[],seen={},W=((j.steps||[]).find(function(s){return s.si
     if(!k||seen[c])return;seen[c]=1;if(c.charAt(0)!=="x"){W.forEach(function(x){if(x[0]===m[0]&&x[3])sm=x[3]});if(!sm&&NAMES[j.tid])sm=NAMES[j.tid][m[0]]||""}
     o.push({c:c,n:nm,s:sm,k:k})});
   /* jobs on the tablet carry no code table (it stays in the R&D app): read the materials from their names */
-  if(!(j.map||[]).length){var all=W.slice();(j.steps||[]).forEach(function(s){(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){all.push(m)})})});
+  if(!(j.map||[]).length){var all=W.slice();(j.steps||[]).forEach(function(s){if(s.sid!=="weigh")(s.mats||[]).forEach(function(m){all.push(m)})});(j.steps||[]).forEach(function(s){(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){all.push(m)})})});
     all.forEach(function(m){var nm=String(m[3]||(NAMES[j.tid]||{})[m[0]]||"").trim(),k="",c="",n=nm;if(!nm||/ماء|بادئ/.test(nm))return;
       if(/طحين/.test(nm)){k="fl";if(/كامل/.test(nm)){c="106220";n=nm}else if(/جودر/.test(nm)){c="106294";n=nm}else{c="106239";n="Traditional Flour - Pizza"}}
       else if(/ملح/.test(nm)){k="salt";c="salt"}else if(/خميرة/.test(nm)){k="yst";c="yst"}
@@ -447,8 +447,9 @@ function fixWeigh(j){var k=(j.steps||[]).findIndex(function(s){return s.sid==="w
   var R=(S.runs||{})[skey(j,k)];if(sdone0(j,k)||(R&&Object.keys(R.v||{}).some(function(x){return /^ok_w/.test(x)})))return;
   var mp=j.map||[],has=function(re){return mp.some(function(m){return re.test(String(m[1]||""))})||(s.mats||[]).some(function(m){return re.test(String(m[3]||""))})},h=j.wt?"قِسها الآن قبل وزن الماء: منها تُحسب حرارة الماء":"اكتب رقماً واحداً فقط",F=[];
   if(mp.some(function(m){return mkind(m[2])==="fl"})||has(/طحين/))F.push({id:"w_tf",label:"حرارة الطحين عند الوزن",unit:"°م",type:"num",req:1,hint:h});
-  if(has(/بادئ القمح/)){F.push({id:"w_ts",label:"حرارة بادئ القمح عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_ph",label:"pH بادئ القمح عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
-  if(has(/بادئ الجودر/)){F.push({id:"w_tsr",label:"حرارة بادئ الجودر عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_phr",label:"pH بادئ الجودر عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
+  var nw=(s.fields||[]).some(function(f){return f.id==="meth"});/* new starters+water step (Riyad 27-12): starter temperature is read once, on the prep page */
+  if(has(/بادئ القمح/)){if(!nw)F.push({id:"w_ts",label:"حرارة بادئ القمح عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_ph",label:"pH بادئ القمح عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
+  if(has(/بادئ الجودر/)){if(!nw)F.push({id:"w_tsr",label:"حرارة بادئ الجودر عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_phr",label:"pH بادئ الجودر عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
   s.fields=F.concat(s.fields||[]);s._fw=1}
 function wkOK(s,R){return(s.fields||[]).every(function(f){return !/^w_/.test(f.id)||(R.v[f.id]!=null&&R.v[f.id]!=="")})}
 function buildDP(){var real=S.real||S.open||[];S.real=real;
