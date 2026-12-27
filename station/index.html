@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.21",BUILD="1798348658";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.22",BUILD="1798348863";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -190,13 +190,29 @@ var AJ=null;
 function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main">';
   AJ.op.forEach(function(o,n){var d=adone(o),t=o.j.steps.length,dn=o.j.steps.filter(function(s,k){return d[s.sid||""]||d["#"+k]}).length,nx=o.j.steps.find(function(s,k){return !s.skip&&!(d[s.sid||""]||d["#"+k])});
     h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button></div>'});
-  h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();
+  var M=aDPmem();if(M.length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، ")+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button></div>'+h.slice(h.indexOf('<div class="main">')+18);
+  h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};
   document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});$("a_q").onclick=function(){aout("")}}
+/* doughs that will use today's prep page = open doughs with no step done after their own prep steps */
+function aDPmem(){return AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})})}
+function aopenDP(){var M=aDPmem(),mem=M.map(function(o){var j=JSON.parse(o.raw);fixJob(j);j._id=o.id;return j});if(!mem.length)return;
+  nmJob(mem[0]);var day=dday(),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,nm:Object.assign({},NM),steps:dpSteps(mem),fix:{}};
+  dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});
+  var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(x&&x.job===P._id&&x.kind!=="go")done[x.sid||""]={end:x.end,worker:x.worker,v:x.v||{}}});
+  A={dp:1,id:P._id,raw:"",mem:M,job:P,i:0,done:done,log:[],fx:[],ed:false,n:"dp"};A.b0=JSON.stringify(P.steps);A.f0="{}";
+  for(var k=0;k<P.steps.length;k++){if(!aDone(k)&&!P.steps[k].skip){A.i=k;break}}aview()}
+/* the owner's edits of prep-page steps are kept in every dough that uses it (job.dpx[sid]) */
+function awriteDP(cb){var X=A,now=Date.now(),b=JSON.parse(X.b0||"[]"),ch={};X.job.steps.forEach(function(s,k){if(JSON.stringify(s)!==JSON.stringify(b[k]))ch[s.sid]=s});
+  Promise.all(X.mem.map(function(o){return afs.collection("st_q").doc(o.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==o.raw)throw{code:"chg"}})})).then(function(){
+    return Promise.all(X.mem.map(function(o){var j=JSON.parse(o.raw);j.dpx=j.dpx||{};Object.keys(ch).forEach(function(sid){j.dpx[sid]=ch[sid]});j.dpxAt=now;j.rev=(j.rev||0)+1;j.edAt=now;var nr=JSON.stringify(j);
+      return afs.collection("st_q").doc(o.id).set({__j:nr,at:now}).then(function(){o.raw=nr})}))}).then(function(){
+    return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:"التحضير",at:now,changes:X.log,jobs:X.mem.map(function(o){return o.id})}),at:now}).catch(function(){})}).then(function(){cb("")}).catch(function(e){
+    ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة. لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «💾 احفظ» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})}
 function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||!x.job)return;var o=AJ.jobs[x.job];
       if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);done[k]={end:x.end,worker:x.worker,v:x.v||{}}}});return done}
 function aopen(n){var best=AJ.op[n];if(!best)return;
     var done=adone(best);
-    var j=JSON.parse(best.raw);fixJob(j);j._id=best.id;
+    var j=JSON.parse(best.raw);fixJob(j);j._id=best.id;if(!window.NODP){dpMat(j);if(!done.weigh)fixWeigh(j)}
     A={id:best.id,raw:best.raw,job:j,i:0,done:done,log:[],fx:[],ed:false,n:n};j.fix=j.fix||{};A.b0=JSON.stringify(j.steps);A.f0=JSON.stringify(aFx(j.fix));
     for(var k=0;k<j.steps.length;k++){if(!aDone(k)&&!j.steps[k].skip){A.i=k;break}}
     aLast=Date.now();aview()}
@@ -217,7 +233,7 @@ function aview(){if(!A)return;aDirt();var s=A.job.steps[A.i],d=aDone(A.i),FX0=d?
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
-  h+='<div class="'+(d&&!A.inl?'arv':'')+'" style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
+  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -264,7 +280,7 @@ function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){retu
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
 /* one write of the review; cb(newRaw) on success */
-function awrite(cb){var X=A;
+function awrite(cb){var X=A;if(X.dp)return awriteDP(cb);
   afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
     var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;var nr=JSON.stringify(j);
     return afs.collection("st_q").doc(X.id).set({__j:nr,at:now}).then(function(){
@@ -369,15 +385,18 @@ function buildDP(){var real=S.real||S.open||[];S.real=real;
   real.forEach(function(j){dpMat(j);fixWeigh(j)});
   var day=dday(),mem=real.filter(function(j){return !jStarted(j)}),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,steps:[],nm:{}};
   S.jobs=S.jobs||{};S.jobs[P._id]={tid:"DP",b:day,test:0};
-  if(mem.length){nmJob(mem[0]);P.nm=Object.assign({},NM);
-    ["prep","stw","str"].forEach(function(sid){for(var i=0;i<mem.length;i++){var s=(mem[i].steps||[]).find(function(x){return x.sid===sid});if(s){s=JSON.parse(JSON.stringify(s));delete s.skip;P.steps.push(s);return}}});
-    var seen={},ord=[];mem.forEach(function(j){jmats(j).forEach(function(m){if(!seen[m.c]){seen[m.c]=1;ord.push(m)}})});
-    ord.filter(function(m){return m.k==="fl"}).forEach(function(m){P.steps.push(dpFlour(m,"fl_"+m.c))});
-    var sl=ord.some(function(m){return m.k==="salt"}),ys=ord.some(function(m){return m.k==="yst"});if(sl||ys)P.steps.push(dpSY(sl,ys));
-    ord.filter(function(m){return m.k==="inc"}).forEach(function(m){P.steps.push(dpInc(m))})}
+  if(mem.length){nmJob(mem[0]);P.nm=Object.assign({},NM);P.steps=dpSteps(mem)}
   P.core=P.steps.length;dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});
   P.mem=mem;S.DP=P;var open=P.steps.some(function(s,k){return !sdone(P,k)});S.open=(open?[P]:[]).concat(real);
   if(P.core&&dpDone())dpCopy()}
+function dpSteps(mem){var st=[];
+  ["prep","stw","str"].forEach(function(sid){for(var i=0;i<mem.length;i++){var s=(mem[i].steps||[]).find(function(x){return x.sid===sid});if(s){s=JSON.parse(JSON.stringify(s));delete s.skip;st.push(s);return}}});
+  var seen={},ord=[];mem.forEach(function(j){jmats(j).forEach(function(m){if(!seen[m.c]){seen[m.c]=1;ord.push(m)}})});
+  ord.filter(function(m){return m.k==="fl"}).forEach(function(m){st.push(dpFlour(m,"fl_"+m.c))});
+  var sl=ord.some(function(m){return m.k==="salt"}),ys=ord.some(function(m){return m.k==="yst"});if(sl||ys)st.push(dpSY(sl,ys));
+  ord.filter(function(m){return m.k==="inc"}).forEach(function(m){st.push(dpInc(m))});
+  var by=mem.slice().sort(function(a,b){return((b.dpxAt||0)-(a.dpxAt||0))});
+  return st.map(function(s){for(var i=0;i<by.length;i++){var o=(by[i].dpx||{})[s.sid];if(o)return JSON.parse(JSON.stringify(o))}return s})}
 function dpDone(){var P=S.DP;if(!P)return true;for(var k=0;k<P.core;k++)if(!sdone(P,k))return false;return true}
 function dpV(sid){var a=((S.vals||{})[S.DP._id]||{})[sid]||{},l=dpLV()[sid]||{};return Object.assign({},a,l)}
 function dpCopy(){var P=S.DP;if(!P||!P.mem.length||!(auth&&auth.currentUser))return;var cp=dpC(),now=Date.now();
