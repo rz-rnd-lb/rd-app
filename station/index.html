@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.22",BUILD="1798348863";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.23",BUILD="1798350213";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -348,16 +348,25 @@ function jmats(j){var o=[],seen={},W=((j.steps||[]).find(function(s){return s.si
     if(!k||seen[c])return;seen[c]=1;if(c.charAt(0)!=="x"){W.forEach(function(x){if(x[0]===m[0]&&x[3])sm=x[3]});if(!sm&&NAMES[j.tid])sm=NAMES[j.tid][m[0]]||""}
     o.push({c:c,n:nm,s:sm,k:k})});return o}
 function jStarted(j){return(j.steps||[]).some(function(s,k){if(!s||DPS[s.sid])return false;var R=(S.runs||{})[skey(j,k)];return sdone0(j,k)||!!(R&&(R.go||Object.keys(R.v||{}).length))})}
+/* flour check (Riyad «ثبت» 27-12): approved text, frozen */
+var FLOURS=["إكسترا تاج","إكسترا بقاليان","زيرو تاج","زيرو بقاليان","سيلفر بلاتينوم","غيره"];
 function dpFlour(m,sid,nb){return{sid:sid,name:nb?"فحص كيس طحين جديد":"فحص الطحين",top:"الطحين المطلوب: "+m.n+(FTYPE[m.c]?" · النوع: "+FTYPE[m.c]:""),
-  do:["افحص كيس الطحين المكتوب أعلاه فقط، قبل الوزن.","1) حالة الكيس: غير مبلل، غير رطب، غير متّسخ.","2) حرارة مكان حفظ الطحين.","3) حرارة الطحين: ميزان الحرارة داخل الكيس دقيقة واحدة.","4) على الكيس: رقم التشغيلة، وتاريخ الإنتاج، وتاريخ الانتهاء.","5) النظر والشم: تأكد بالنظر أنه لا توجد شوائب ولا خيوط ولا حشرات في الطحين.","6) اختبار القبضة.","أي حالة غير طبيعية = لا تستعمل الطحين، وأبلغ المدير."],
-  mats:[],dur:0,al:[],fields:[{id:"bag",label:"حالة كيس الطحين",unit:"",type:"one",opts:["سليم وجاف ونظيف","مبلل","رطب","متّسخ"],req:1},
-    {id:"stt",label:"حرارة مكان حفظ الطحين",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"},
-    {id:"tf",label:"حرارة الطحين (داخل الكيس)",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"},
-    {id:"lot",label:"رقم التشغيلة",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
+  do:["1) نوع الطحين: تأكد أن الاسم على الكيس هو الطحين المكتوب أعلاه.","2) على الكيس: تاريخ الإنتاج، تاريخ الانتهاء، رقم التشغيلة.","3) مكان التخزين: على طبليات لا على الأرض، بعيداً عن الحائط والماء والشمس والمواد التي لها رائحة.","4) حرارة مكان التخزين: المطلوب 15–25 °م. رطوبة الجو (إن وُجد جهاز): المطلوب 55–65%.","5) حالة الكيس: سليم غير مثقوب، جاف، نظيف.","6) النظر والشم: أبيض كريمي متجانس، بلا كتل، بلا شوائب ولا خيوط ولا حشرات، رائحة طحين طبيعية بلا عفن ولا زنخ.","7) اختبار القبضة: اضغط حفنة طحين بقوة ثم افتح يدك.","8) حرارة الطحين: ميزان الحرارة داخل الكيس دقيقة واحدة.","أي حالة غير طبيعية = لا تستعمل الطحين، وأبلغ المدير."],
+  mats:[],dur:0,al:[],fields:[{id:"typ",label:"نفس الطحين المكتوب أعلاه؟",unit:"",type:"one",opts:["نعم","لا، طحين آخر"],req:1,wif:{v:"لا، طحين آخر",txt:"ليس الطحين المطلوب: لا تعجن به قبل موافقة المدير"}},
+    {id:"typ2",label:"أي طحين؟",unit:"",type:"one",opts:FLOURS.slice(),req:1,sif:{id:"typ",v:"لا، طحين آخر"}},
+    {id:"typ3",label:"اكتب اسم الطحين",unit:"",type:"text",req:1,sif:{id:"typ2",v:"غيره"}},
     {id:"pd",label:"تاريخ الإنتاج",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
     {id:"ex",label:"تاريخ الانتهاء",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
-    {id:"fl",label:"الطحين بالنظر والشم",unit:"",type:"many",opts:["طبيعي أبيض كريمي","كتل","رطب","رائحة عفن أو زنخ","شوائب أو خيوط أو حشرات"],req:1,hint:"اختر كل ما ينطبق"},
-    {id:"sq",label:"اختبار القبضة (اضغط حفنة طحين ثم افتح يدك)",unit:"",type:"one",opts:["يتفكك بسهولة","يبقى كتلة ويتفكك باللمس","يبقى كتلة قاسية"],req:1}]}}
+    {id:"lot",label:"رقم التشغيلة",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
+    {id:"sto",label:"مكان التخزين",unit:"",type:"one",opts:["جاف ونظيف على طبليات","على الأرض","قرب ماء أو رطوبة","قرب مواد لها رائحة"],req:1},
+    {id:"stt",label:"حرارة مكان التخزين",unit:"°م",type:"num",req:1,hint:"المطلوب 15–25 °م"},
+    {id:"srh",label:"رطوبة مكان التخزين",unit:"%",type:"num",req:0,hint:"إن وُجد جهاز رطوبة · المطلوب 55–65%"},
+    {id:"bag",label:"حالة الكيس",unit:"",type:"one",opts:["سليم وجاف ونظيف","مثقوب","رطب أو مبلل","متّسخ"],req:1},
+    {id:"col",label:"لون الطحين",unit:"",type:"one",opts:["أبيض كريمي متجانس","رمادي أو داكن","مائل للأصفر","فيه نقاط داكنة"],req:1},
+    {id:"fl",label:"حالة الطحين",unit:"",type:"many",opts:["طبيعي","كتل","شوائب أو خيوط أو حشرات","رائحة عفن أو زنخ"],req:1,hint:"اختر كل ما ينطبق"},
+    {id:"sq",label:"اختبار القبضة (اضغط حفنة طحين بقوة ثم افتح يدك)",unit:"",type:"one",opts:["يتفكك وحده (جاف، أقل من 13% تقريباً)","كتلة رخوة تتفكك بلمسة إصبع (طبيعي، نحو 13–14.5%)","كتلة صلبة لا تتفكك (رطوبة عالية، أكثر من 15% تقريباً)"],req:1,wif:{v:"كتلة صلبة لا تتفكك (رطوبة عالية، أكثر من 15% تقريباً)",txt:"لا تستعمل هذا الطحين، وأبلغ المدير"}},
+    {id:"coa",label:"الرطوبة في شهادة التحليل (COA) إن وُجدت",unit:"%",type:"num",req:0,hint:"اكتب رقماً واحداً فقط"},
+    {id:"tf",label:"حرارة الطحين (داخل الكيس)",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"}]}}
 function dpSY(sl,ys){var d=["افحص قبل الوزن:"],F=[];
   if(sl){d.push((d.length)+") الملح: جاف، ينساب بسهولة، بلا كتل ولا شوائب.");F.push({id:"salt",label:"الملح",unit:"",type:"one",opts:["جاف ينساب","متكتّل","رطب","فيه شوائب"],req:1})}
   if(ys){d.push((d.length)+") الخميرة: الكيس مغلق بالفراغ وقاسٍ، غير منتفخ وغير مفتوح.");d.push((d.length)+") تاريخ انتهاء الخميرة.");
@@ -520,10 +529,12 @@ function fld(f,R,ek){/* f: {id,label,unit,type:num|text|one|many|photo,opts,req}
     if(EDV&&EDV.v[f.id]!=null&&f.type!=="photo"){var o=EDV.v[f.id],ov=Array.isArray(o)?o.join("، "):String(o),fx=EDV.fx[f.id],cv=fx?fx.v:ov;
       e+='<input data-rv="'+esc(f.id)+'" data-ro="'+esc(ov)+'" value="'+esc(cv)+'" style="outline:2px dashed #b00020;outline-offset:2px;background:#FFF8FB">'+fxNote(fx)}
     return e+'</div>'}
+  if(f.sif&&R.v[f.sif.id]!==f.sif.v)return"";
   var v=R.v[f.id],h='<div class="fld"><label>'+tc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.req?' <span class="req">*</span>':'')+'</label>'+(f.hint?'<div class="hint">'+esc(f.hint)+'</div>':'');
   if(f.type==="one"||f.type==="many")h+='<div class="chips">'+(f.opts||[]).map(function(o){var on=f.type==="one"?v===o:(v||[]).indexOf(o)>=0;return'<button data-f="'+esc(f.id)+'" data-o="'+esc(o)+'" class="'+(on?"on":"")+'">'+esc(o)+'</button>'}).join("")+'</div>';
   else if(f.type==="photo")h+='<div class="photo">'+(v||[]).map(function(p){return'<img src="'+p+'">'}).join("")+'</div><button class="sec" data-ph="'+esc(f.id)+'">📷 صورة</button>';
   else h+='<input data-in="'+esc(f.id)+'" '+(f.type==="num"?'inputmode="decimal"':'')+' value="'+esc(v==null?"":v)+'">';
+  if(f.wif&&v===f.wif.v)h+='<div style="color:#b00020;font-size:20px;font-weight:700;margin-top:6px">⚠ '+esc(f.wif.txt)+'</div>';
   if(FXN&&FXN[f.id])h+=fxNote(FXN[f.id]);
   return h+'</div>'}
 /* the instruction sentence that belongs to an alarm (e.g. «الطيّة 1 عند 30 د: … وزّع التين والجوز …») */
@@ -533,11 +544,13 @@ function alOk(a,j,R){if(a.it&&a.it.length)return a.it.every(function(m,k){return
 function wNext(s,R){for(var k=0;k<(s.mats||[]).length;k++)if(!R.v["ok_w"+k])return k;return -1}
 function ready(s,R){if(s.dur&&!R.go)return false;if(s.sid==="weigh"&&wNext(s,R)>=0)return false;
   if((s.al||[]).some(function(a,j){return R.fa.indexOf(j)>=0&&!alOk(a,j,R)}))return false;
-  return(s.fields||[]).every(function(f){if(!f.req)return true;var v=R.v[f.id];return v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)})}
+  return(s.fields||[]).every(function(f){if(!f.req||(f.sif&&R.v[f.sif.id]!==f.sif.v))return true;var v=R.v[f.id];return v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)})}
 function bind(s,R){
   document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=dig(e.value).trim();saveRun();var sc=$("sclchk");if(sc)sc.textContent=sclTxt(R);var wc=$("wtc");if(wc&&S.job&&S.job.wt)wc.outerHTML=wtCard(S.job,R);document.querySelectorAll("[data-wk]").forEach(function(x){x.disabled=!wkOK(s,R)});var b=$("bok");if(b)b.disabled=!ready(s,R)}});
   document.querySelectorAll("[data-o]").forEach(function(e){e.onclick=function(){var f=(s.fields||[]).find(function(x){return x.id===e.dataset.f});
     if(f.type==="one")R.v[f.id]=R.v[f.id]===e.dataset.o?"":e.dataset.o;else{var a=R.v[f.id]||[],i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);R.v[f.id]=a}
+    /* a follow-up question that no longer applies loses its answer (e.g. «أي طحين؟» after «نعم») */
+    for(var g=0;g<3;g++)(s.fields||[]).forEach(function(x){if(x.sif&&R.v[x.sif.id]!==x.sif.v&&R.v[x.id]!=null)delete R.v[x.id]});
     saveRun();render()}});
   document.querySelectorAll("[data-ph]").forEach(function(e){e.onclick=function(){shot(function(u){var a=R.v[e.dataset.ph]||[];if(a.length>=3)a.shift();a.push(u);R.v[e.dataset.ph]=a;saveRun();render()})}});
   document.querySelectorAll("[data-wk]").forEach(function(b){b.onclick=function(){R.v["ok_w"+b.dataset.wk]=hm(Date.now());saveRun();render()}});
