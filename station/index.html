@@ -71,7 +71,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.33",BUILD="1798403435";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.34",BUILD="1798404583";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -689,6 +689,7 @@ function tickOne(j,c,R){var s=c.s,on=CTX?CTX.J===j:S.job===j,left=Math.round(s.d
   (s.al||[]).forEach(function(a,k){if(R.fa.indexOf(k)<0&&Date.now()>=R.go+a.m*60000){R.fa.push(k);saveRun();beep(3);show();var det=alDo(s,a),hd=(S.open||[]).length>1?'<p style="font-size:18px;color:#7d6672">'+esc(j.code||"")+'</p>':'';
       if(a.it&&a.it.length)ask(hd+'<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':'')+'<p style="font-size:18px">أضف كل مادة ثم اضغط «✓ أضفتها» بجانبها.</p>',"حسناً",null,function(){rr()});
       else ask(hd+'<p>⏰ '+tc(a.txt)+'</p>'+(det?'<p style="font-size:20px">'+tc(det)+'</p>':''),"✓ نفّذتها",null,function(){R.v["ok_a"+k]=hm(Date.now());saveRun();rr()})}});
+  if(left<=0&&!R.endA&&(s.al||[]).some(function(a){return a.m>=s.dur})){R.endA=1;saveRun()}/* the alarm at the end (e.g. «أضف الخميرة الآن») is the end signal itself */
   if(left<=0&&!R.endA){R.endA=1;saveRun();beep(5);show();ask('<p>⏰ انتهى الوقت: '+esc(s.name)+((S.open||[]).length>1?' · '+esc(j.code||""):'')+'</p>',"حسناً",null,function(){rr()})}}
 setInterval(tick,1000);
 
