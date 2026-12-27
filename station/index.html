@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.20",BUILD="1798293954";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.21",BUILD="1798348658";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -80,7 +80,7 @@ var S={u:null,worker:S0.n,wid:S0.id,job:null,done:{},cur:null,run:null,vals:{},n
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 /* material codes: the name shows only while the code is tapped (when the owner sent names) */
-var NM={};function nmJob(j){NM={};((j&&j.steps)||[]).forEach(function(s){(s.mats||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]});(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]})})})}
+var NM={};function nmJob(j){NM={};if(j&&j.nm)Object.keys(j.nm).forEach(function(k){NM[k]=j.nm[k]});((j&&j.steps)||[]).forEach(function(s){(s.mats||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]});(s.al||[]).forEach(function(a){(a.it||[]).forEach(function(m){if(m[3])NM[m[0]]=m[3]})})})}
 /* names sent with the job are shown as plain names, no code (Riyad 26-12); without a name the code stays */
 function tcode(c,n){n=n||NM[c];return n?'<b dir="rtl">'+esc(n)+'</b>':esc(c)}
 function tc(t){var out="",last=0,re=/\b(M\d+)(?:\s*\(([^)]*)\))?/g,m;t=String(t==null?"":t);
@@ -315,14 +315,89 @@ var TITLES={sb22:"سوردو البيسترو تين وجوز 600 جرام"};
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-jtt]");if(!b||!S.job)return;var tt=S.job.title||TITLES[S.job.tid]||"";if(!tt)return;
   var o=b.innerHTML;b.innerHTML='<b dir="rtl">'+esc(tt)+'</b>';clearTimeout(b._t);b._t=setTimeout(function(){b.innerHTML=o},3000)});
 function fixJob(j){var N=NAMES[j.tid];fixPrep(j);fixStarter(j);if(N)(j.steps||[]).forEach(function(s){var M=(j.tid==="sb23"?MIXSD:MIX9)[s.sid];if(M)Object.keys(M).forEach(function(k){s[k]=M[k]});if(s.sid==="mx1"&&j.tid==="sb23")s.fields=[{id:"dis",label:"ذوبان البادئين",unit:"",type:"one",opts:["100% بلا كتل","75%","50% كتل كثيرة"],req:1},{id:"mt",label:"حرارة الخليط",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"}];else if(s.sid==="mx1")(s.fields||[]).forEach(function(f){if(f.id==="mt")f.label="حرارة العجين بعد 2 د"});if(s.sid==="mx2"&&j.tid==="sb23")s.fields=[{id:"dry",label:"طحين جاف في القاع أو الجوانب",unit:"",type:"one",opts:["لا","قليل وكُشط","كثير"],req:1}]});if(N)(j.steps||[]).forEach(function(s){if(s.sid==="weigh")s.fields=(s.fields||[]).filter(function(f){return f.id!=="wt1"})});if(N)(j.steps||[]).forEach(function(s){var f=function(m){if(m&&!m[3]&&N[m[0]])m[3]=N[m[0]]};(s.mats||[]).forEach(f);(s.al||[]).forEach(function(a){(a.it||[]).forEach(f)})});(j.steps||[]).forEach(function(s){FIX.forEach(function(f){if(f.tid===j.tid&&f.sid===s.sid)s.do=(s.do||[]).map(function(x){return String(x).indexOf(f.find)>=0&&String(x).indexOf(f.to)<0?String(x).split(f.find).join(f.to):x})})})}
+
+/* ---------- daily prep (Riyad «ثبت» 26-12): one «التحضير» page per day for all of today's doughs ----------
+   tools + room, wheat and rye starter (approved steps, copied as they are), then every raw material of today's doughs once.
+   doughs not started yet stay locked until it is done; their own prep steps are filled from it (st_in kind "dp" copies for the records). */
+var DPS={prep:1,stw:1,str:1,mat:1},FTYPE={"106239":"T65 (Farine de Tradition)"};
+function dday(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function lsj(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")||d}catch(e){return d}}
+function dpC(){return lsj("dp_cp",{})}function dpCS(o){localStorage.setItem("dp_cp",JSON.stringify(o))}
+function dpNB(){return lsj("dp_nb_"+dday(),[])}function dpLV(){return lsj("dp_v_"+dday(),{})}
+function mkind(c){c=String(c||"");if(/^106/.test(c))return"fl";if(/^1175/.test(c))return"salt";if(/^1185/.test(c))return"yst";if(!/^\d{6}$/.test(c)||c==="375895")return"";return"inc"}
+function jmats(j){var o=[],seen={},W=((j.steps||[]).find(function(s){return s.sid==="weigh"})||{}).mats||[];
+  (j.map||[]).forEach(function(m){var c=String(m[2]||""),nm=String(m[1]||"").split(" · ")[0].replace(/\s*\(بلا رمز\)/,"").trim(),k=mkind(c),sm="";
+    /* a material without a system code (e.g. dates) is still checked, by its name */
+    if(!k&&!/^\d/.test(c)&&nm&&!/بادئ|ماء/.test(nm)){k="inc";c="x"+Array.from(nm).reduce(function(h,ch){return(h*31+ch.charCodeAt(0))%1e9},7)}
+    if(!k||seen[c])return;seen[c]=1;if(c.charAt(0)!=="x"){W.forEach(function(x){if(x[0]===m[0]&&x[3])sm=x[3]});if(!sm&&NAMES[j.tid])sm=NAMES[j.tid][m[0]]||""}
+    o.push({c:c,n:nm,s:sm,k:k})});return o}
+function jStarted(j){return(j.steps||[]).some(function(s,k){if(!s||DPS[s.sid])return false;var R=(S.runs||{})[skey(j,k)];return sdone0(j,k)||!!(R&&(R.go||Object.keys(R.v||{}).length))})}
+function dpFlour(m,sid,nb){return{sid:sid,name:nb?"فحص كيس طحين جديد":"فحص الطحين",top:"الطحين المطلوب: "+m.n+(FTYPE[m.c]?" · النوع: "+FTYPE[m.c]:""),
+  do:["افحص كيس الطحين المكتوب أعلاه فقط، قبل الوزن.","1) حالة الكيس: غير مبلل، غير رطب، غير متّسخ.","2) حرارة مكان حفظ الطحين.","3) حرارة الطحين: ميزان الحرارة داخل الكيس دقيقة واحدة.","4) على الكيس: رقم التشغيلة، وتاريخ الإنتاج، وتاريخ الانتهاء.","5) النظر والشم: تأكد بالنظر أنه لا توجد شوائب ولا خيوط ولا حشرات في الطحين.","6) اختبار القبضة.","أي حالة غير طبيعية = لا تستعمل الطحين، وأبلغ المدير."],
+  mats:[],dur:0,al:[],fields:[{id:"bag",label:"حالة كيس الطحين",unit:"",type:"one",opts:["سليم وجاف ونظيف","مبلل","رطب","متّسخ"],req:1},
+    {id:"stt",label:"حرارة مكان حفظ الطحين",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"},
+    {id:"tf",label:"حرارة الطحين (داخل الكيس)",unit:"°م",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"},
+    {id:"lot",label:"رقم التشغيلة",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
+    {id:"pd",label:"تاريخ الإنتاج",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
+    {id:"ex",label:"تاريخ الانتهاء",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"},
+    {id:"fl",label:"الطحين بالنظر والشم",unit:"",type:"many",opts:["طبيعي أبيض كريمي","كتل","رطب","رائحة عفن أو زنخ","شوائب أو خيوط أو حشرات"],req:1,hint:"اختر كل ما ينطبق"},
+    {id:"sq",label:"اختبار القبضة (اضغط حفنة طحين ثم افتح يدك)",unit:"",type:"one",opts:["يتفكك بسهولة","يبقى كتلة ويتفكك باللمس","يبقى كتلة قاسية"],req:1}]}}
+function dpSY(sl,ys){var d=["افحص قبل الوزن:"],F=[];
+  if(sl){d.push((d.length)+") الملح: جاف، ينساب بسهولة، بلا كتل ولا شوائب.");F.push({id:"salt",label:"الملح",unit:"",type:"one",opts:["جاف ينساب","متكتّل","رطب","فيه شوائب"],req:1})}
+  if(ys){d.push((d.length)+") الخميرة: الكيس مغلق بالفراغ وقاسٍ، غير منتفخ وغير مفتوح.");d.push((d.length)+") تاريخ انتهاء الخميرة.");
+    F.push({id:"yst",label:"كيس الخميرة",unit:"",type:"one",opts:["مغلق بالفراغ وقاسٍ","طري أو منتفخ","مفتوح"],req:1});F.push({id:"yex",label:"تاريخ انتهاء الخميرة",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"})}
+  d.push("أي حالة غير طبيعية = لا تستعمل المادة، وأبلغ المدير.");
+  return{sid:"sy",name:sl&&ys?"فحص الملح والخميرة":(sl?"فحص الملح":"فحص الخميرة"),do:d,mats:[],dur:0,al:[],fields:F}}
+function dpInc(m){return{sid:"inc_"+m.c,name:"فحص "+(m.s||m.n),top:"المادة: "+(m.s&&m.s!==m.n?m.s+" · ":"")+m.n,
+  do:["افحص قبل الاستعمال:","1) النظر: لا عفن، لا حشرات، لا شوائب ولا قطع غريبة.","2) الشم: لا رائحة غريبة ولا زنخ.","3) تاريخ الانتهاء على الكيس.","أي حالة غير طبيعية = لا تستعمل المادة، وأبلغ المدير."],mats:[],dur:0,al:[],
+  fields:[{id:"lk",label:"بالنظر والشم",unit:"",type:"many",opts:["طبيعي","عفن","حشرات أو شوائب","رطب أو لزج","رائحة غريبة أو زنخ"],req:1,hint:"اختر كل ما ينطبق"},{id:"ex",label:"تاريخ الانتهاء",unit:"",type:"text",req:1,hint:"كما هو مكتوب على الكيس"}]}}
+/* the dough's own material step keeps only its timed preparation (e.g. soaking the figs 45 min before mixing); the checks moved to «التحضير» */
+var DPX=/^(كل مادة تُفحص|الطحين:|الملح|الخميرة|أي حالة غير طبيعية)/;
+function dpMat(j){(j.steps||[]).forEach(function(s){if(s.sid!=="mat"||s._dpx)return;s._dpx=1;var d=(s.do||[]).filter(function(x){return !DPX.test(String(x).trim())});
+  if(d.length){s._keep=1;s.name="تجهيز الإضافات";s.do=d;s.fields=(s.fields||[]).filter(function(f){return["tf","lot","fl","sq","oth"].indexOf(f.id)<0})}})}
+/* weighing (Riyad 26-12): starters' temperature + pH and the flour temperature are taken again for each dough */
+function fixWeigh(j){var k=(j.steps||[]).findIndex(function(s){return s.sid==="weigh"});if(k<0)return;var s=j.steps[k];if(s._fw)return;
+  var R=(S.runs||{})[skey(j,k)];if(sdone0(j,k)||(R&&Object.keys(R.v||{}).some(function(x){return /^ok_w/.test(x)})))return;
+  var mp=j.map||[],has=function(re){return mp.some(function(m){return re.test(String(m[1]||""))})||(s.mats||[]).some(function(m){return re.test(String(m[3]||""))})},h=j.wt?"قِسها الآن قبل وزن الماء: منها تُحسب حرارة الماء":"اكتب رقماً واحداً فقط",F=[];
+  if(mp.some(function(m){return mkind(m[2])==="fl"})||has(/طحين/))F.push({id:"w_tf",label:"حرارة الطحين عند الوزن",unit:"°م",type:"num",req:1,hint:h});
+  if(has(/بادئ القمح/)){F.push({id:"w_ts",label:"حرارة بادئ القمح عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_ph",label:"pH بادئ القمح عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
+  if(has(/بادئ الجودر/)){F.push({id:"w_tsr",label:"حرارة بادئ الجودر عند الوزن",unit:"°م",type:"num",req:1,hint:h});F.push({id:"w_phr",label:"pH بادئ الجودر عند الوزن",unit:"",type:"num",req:1,hint:"اكتب رقماً واحداً فقط"})}
+  s.fields=F.concat(s.fields||[]);s._fw=1}
+function wkOK(s,R){return(s.fields||[]).every(function(f){return !/^w_/.test(f.id)||(R.v[f.id]!=null&&R.v[f.id]!=="")})}
+function buildDP(){var real=S.real||S.open||[];S.real=real;
+  if(window.NODP){S.DP=null;S.open=real;return}
+  real.forEach(function(j){dpMat(j);fixWeigh(j)});
+  var day=dday(),mem=real.filter(function(j){return !jStarted(j)}),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,steps:[],nm:{}};
+  S.jobs=S.jobs||{};S.jobs[P._id]={tid:"DP",b:day,test:0};
+  if(mem.length){nmJob(mem[0]);P.nm=Object.assign({},NM);
+    ["prep","stw","str"].forEach(function(sid){for(var i=0;i<mem.length;i++){var s=(mem[i].steps||[]).find(function(x){return x.sid===sid});if(s){s=JSON.parse(JSON.stringify(s));delete s.skip;P.steps.push(s);return}}});
+    var seen={},ord=[];mem.forEach(function(j){jmats(j).forEach(function(m){if(!seen[m.c]){seen[m.c]=1;ord.push(m)}})});
+    ord.filter(function(m){return m.k==="fl"}).forEach(function(m){P.steps.push(dpFlour(m,"fl_"+m.c))});
+    var sl=ord.some(function(m){return m.k==="salt"}),ys=ord.some(function(m){return m.k==="yst"});if(sl||ys)P.steps.push(dpSY(sl,ys));
+    ord.filter(function(m){return m.k==="inc"}).forEach(function(m){P.steps.push(dpInc(m))})}
+  P.core=P.steps.length;dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});
+  P.mem=mem;S.DP=P;var open=P.steps.some(function(s,k){return !sdone(P,k)});S.open=(open?[P]:[]).concat(real);
+  if(P.core&&dpDone())dpCopy()}
+function dpDone(){var P=S.DP;if(!P)return true;for(var k=0;k<P.core;k++)if(!sdone(P,k))return false;return true}
+function dpV(sid){var a=((S.vals||{})[S.DP._id]||{})[sid]||{},l=dpLV()[sid]||{};return Object.assign({},a,l)}
+function dpCopy(){var P=S.DP;if(!P||!P.mem.length||!(auth&&auth.currentUser))return;var cp=dpC(),now=Date.now();
+  P.mem.forEach(function(j){(j.steps||[]).forEach(function(s,i){if(!DPS[s.sid])return;var key=j._id+"#"+s.sid;if(cp[key]||(S.dpIn||{})[key])return;var v={},fl=0;
+    if(s.sid==="mat")jmats(j).forEach(function(m){var o=dpV(m.k==="fl"?"fl_"+m.c:m.k==="inc"?"inc_"+m.c:"sy"),sx=(m.k==="inc"||(m.k==="fl"&&fl))?"_"+m.c:"";if(m.k==="fl")fl=1;Object.keys(o).forEach(function(f){v[f+sx]=o[f]})});
+    else v=dpV(s.sid);
+    cp[key]=1;dpCS(cp);
+    try{fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"dp",job:j._id,code:j.code,i:i,sid:s.sid,name:s.name,worker:S.worker,wid:S.wid||"",go:now,end:now,v:v,dp:P._id}),at:now}).catch(function(){})}catch(e){}})})}
+function newBag(){var fl=[],seen={};(S.real||[]).forEach(function(j){jmats(j).forEach(function(m){if(m.k==="fl"&&!seen[m.c]){seen[m.c]=1;fl.push(m)}})});
+  if(!fl.length)return;var go=function(m){var a=dpNB();a.push({c:m.c,n:m.n});localStorage.setItem("dp_nb_"+dday(),JSON.stringify(a));$("ov").style.display="none";pickJob();selJob(S.DP._id)};
+  $("ovb").innerHTML='<p>فتحت كيس طحين جديداً؟ اختر الطحين:</p>'+fl.map(function(m,k){return'<button class="pri" data-nbc="'+k+'" style="margin:6px 0">'+esc(m.n)+'</button>'}).join("")+'<button class="sec" id="nbx" style="margin-top:6px">إلغاء</button>';
+  $("ov").style.display="flex";document.querySelectorAll("[data-nbc]").forEach(function(b){b.onclick=function(){go(fl[+b.dataset.nbc])}});$("nbx").onclick=function(){$("ov").style.display="none"}}
 var unq=null,unin=null;
 function start(){if(unq)unq();if(unin)unin();
   unq=fs.collection("st_q").onSnapshot(function(q){var best=null;
     S.jobs={};var op=[];q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;fixJob(j);S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;op.push(j)});
-    op.sort(function(a,b){return(a.at||0)-(b.at||0)});S.open=op;
+    op.sort(function(a,b){return(a.at||0)-(b.at||0)});S.real=op;S.open=op;
     S.qerr="";S.qn=q.docs.length;pickJob();render()},function(e){S.qerr=(e&&e.code)||"error";render()});
   unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    S.vals={};S.inAll=[];S.goAll=[];q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind==="go")S.goAll.push({job:j.job,sid:j.sid||""});if(j&&j.job&&j.kind!=="go"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+    S.vals={};S.inAll=[];S.goAll=[];S.dpIn={};q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind==="go")S.goAll.push({job:j.job,sid:j.sid||""});if(j&&j.job&&j.kind==="dp")S.dpIn[j.job+"#"+(j.sid||"")]=1;if(j&&j.job&&j.kind!=="go"&&j.kind!=="dp"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
     Object.keys(dn).forEach(function(k){S.done[k]=1});pickJob();render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
@@ -335,10 +410,15 @@ function runOf(key){var R=S.runs[key];if(!R){R=S.runs[key]={key:key,go:null,sh:D
 /* a step counts as done if it was done in ANY job of the same trial and batch (a resend or an update never makes the worker redo it) */
 function same(id,j){if(j.test)return id===j._id;var x=(S.jobs||{})[id];return !!x&&!x.test&&x.tid===(j.tid||"")&&x.b===(j.b||"")}
 function skey(j,k){var s=j.steps[k]||{};return(j.test?"T"+j._id+"|":"")+(j.tid||"")+"|"+(j.b||"")+"|"+(s.sid||("i"+k))}
-function sdone(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var sid=(j.steps[k]||{}).sid;if(!sid)return false;
+function sdone(j,k){var s=j.steps[k]||{};
+  if(j.dp)return !!(S.done[skey(j,k)]||(S.inAll||[]).some(function(x){return x.sid===s.sid&&x.job===j._id}));
+  if(DPS[s.sid]&&!s._keep&&S.DP&&S.DP.mem.indexOf(j)>=0&&dpDone())return true;
+  return sdone0(j,k)}
+function sdone0(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var sid=(j.steps[k]||{}).sid;if(!sid)return false;
+  if(DPS[sid]&&!(j.steps[k]||{})._keep&&(dpC()[j._id+"#"+sid]||(S.dpIn||{})[j._id+"#"+sid]))return true;
   return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
 /* job.after = {tid, sid}: this job stays locked until a job of trial tid has started step sid (10C waits for the start of 10B's rest) */
-function lockOf(j){var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"rest1";
+function lockOf(j){if(j&&!j.dp&&S.DP&&S.DP.mem.indexOf(j)>=0&&!dpDone())return"تبدأ بعد انتهاء «التحضير»";var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"rest1";
   var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid};
   if((S.goAll||[]).concat(S.inAll||[]).some(function(x){return x.sid===sid&&hit(x.job)}))return null;
   var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|")>=0});
@@ -347,9 +427,10 @@ function lockOf(j){var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"re
 function curOf(j){if(!j||!j.steps)return null;
   for(var k=0;k<j.steps.length;k++){if(j.steps[k]&&j.steps[k].skip)continue;if(!sdone(j,k))return{i:k,s:j.steps[k]}}return null}
 /* which job is on screen: the one she chose; a job that just unlocked comes forward by itself; a finished one gives way */
-function pickJob(){var op=S.open||[];S.lk=S.lk||{};var sel=localStorage.getItem("st_sel")||"",cur=op.find(function(j){return j._id===sel}),jump=null;
+function pickJob(){buildDP();var op=S.open||[];S.lk=S.lk||{};var sel=localStorage.getItem("st_sel")||"",cur=op.find(function(j){return j._id===sel}),jump=null;
   op.forEach(function(j){var l=!!lockOf(j);if(S.lk[j._id]===true&&!l)jump=j;S.lk[j._id]=l});
   if(jump)cur=jump;
+  if(cur&&lockOf(cur)&&S.DP&&op.indexOf(S.DP)>=0)cur=S.DP;
   if(!cur||(!curOf(cur)&&op.some(function(j){return j!==cur&&!lockOf(j)&&curOf(j)})))cur=op.find(function(j){return !lockOf(j)&&curOf(j)})||cur||op[op.length-1]||null;
   S.job=cur;if(cur)localStorage.setItem("st_sel",cur._id)}
 function selJob(id){if(S.run&&S.job&&S.job._id===id)return;localStorage.setItem("st_sel",id);S.job=(S.open||[]).find(function(j){return j._id===id})||S.job;render()}
@@ -359,19 +440,20 @@ function valsOf(j){var V={};Object.keys(S.vals||{}).forEach(function(id){if(id==
 
 /* ---------- screen ---------- */
 function top_(){var t=$("top");if(!t)return;
-  t.innerHTML='<span><b>'+esc(S.job?S.job.code:"")+'</b></span><span>'+esc(S.worker)+' <button class="sec" id="blo" style="padding:4px 12px;font-size:15px">خروج</button></span><span class="net">'+(S.net?"متصل":"بلا اتصال · يُحفظ ويُرسل لاحقاً")+'</span>';
-  var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج الموظف "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
+  t.innerHTML='<span><b>'+esc(S.job?S.job.code:"")+'</b></span><span>'+esc(S.worker)+' <button class="sec" id="blo" style="padding:4px 12px;font-size:15px">خروج</button>'+((S.real||[]).some(function(j){return jmats(j).some(function(m){return m.k==="fl"})})?' <button class="sec" id="bnb" style="padding:4px 12px;font-size:15px">🆕 كيس طحين جديد</button>':'')+'</span><span class="net">'+(S.net?"متصل":"بلا اتصال · يُحفظ ويُرسل لاحقاً")+'</span>';
+  var nb=$("bnb");if(nb)nb.onclick=newBag;var lo=$("blo");if(lo)lo.onclick=function(){ask("<p>خروج الموظف "+esc(S.worker)+"؟</p>","خروج","إلغاء",function(y){if(y)login()})}}
 function jtabs(){var op=S.open||[];if(op.length<2)return"";return'<div class="jt" id="jt">'+op.map(function(j){var l=lockOf(j),c=curOf(j),R=c?S.runs[skey(j,c.i)]:null,
     al=!!(R&&c&&(c.s.al||[]).some(function(a,k){return R.fa.indexOf(k)>=0&&!alOk(a,k,R)}));
     return'<button data-jt="'+esc(j._id)+'" class="'+(S.job===j?"on":"")+(l?" lk":"")+(al?" al":"")+'"><b>'+(l?"🔒 ":(al?"⏰ ":""))+esc(j.code||"")+'</b><small>'+(l?esc(l):(c?esc(String(c.s.name||"").slice(0,34)):"انتهت كل الخطوات ✓"))+(R&&R.go&&c&&c.s.dur?' · <span data-jtm="'+esc(j._id)+'"></span>':'')+'</small></button>'}).join("")+'</div>'}
 function render(){if(!S.worker)return;pickJob();
   var c=curStep(),h='<div class="top" id="top"></div>'+jtabs()+'<div class="main">';
-  if(S.job&&lockOf(S.job)){h+='<div class="ctr"><div style="font-size:30px">🔒 '+esc(S.job.code||"")+'</div><div style="font-size:22px;color:#7d6672">'+esc(lockOf(S.job))+'</div><div style="font-size:18px;color:#999">تُفتح وحدها عندما تضغطين «▶ ابدأ» في الترييح</div></div>'}
+  if(S.job&&lockOf(S.job)){h+='<div class="ctr"><div style="font-size:30px">🔒 '+esc(S.job.code||"")+'</div><div style="font-size:22px;color:#7d6672">'+esc(lockOf(S.job))+'</div><div style="font-size:18px;color:#999">'+(/التحضير/.test(lockOf(S.job))?'تُفتح وحدها بعد انتهاء صفحة «التحضير»':'تُفتح وحدها عندما تضغطين «▶ ابدأ» في الترييح')+'</div></div>'}
   else if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
   else if(!c){h+='<div class="ctr"><div style="font-size:30px;font-weight:700;color:#0a7a3a">انتهت كل الخطوات ✓</div><div style="font-size:18px;color:#777">شكراً</div></div>'}
   else{var s=c.s,key=skey(S.job,c.i);
     S.run=runOf(key);S.cur=c;var R=S.run;
-    var tt0=S.job.title||TITLES[S.job.tid]||"";if(tt0)h+='<div style="margin:0 0 10px"><button class="sec" data-jtt="1" style="width:auto;padding:6px 18px;font-size:19px">رمز الوصفة: <b>'+esc(S.job.code||"")+'</b></button></div>';
+    if(S.job.dp)h+='<div class="card" style="background:#EEF7F0;font-size:20px">📋 <b>التحضير اليومي</b>: مرة واحدة لكل عجنات اليوم'+(S.job.mem&&S.job.mem.length?' ('+S.job.mem.map(function(m){return esc(m.code||"")}).join("، ")+')':'')+'. بعدها تُفتح العجنات بالترتيب.</div>';
+    var tt0=S.job.dp?"":(S.job.title||TITLES[S.job.tid]||"");if(tt0)h+='<div style="margin:0 0 10px"><button class="sec" data-jtt="1" style="width:auto;padding:6px 18px;font-size:19px">رمز الوصفة: <b>'+esc(S.job.code||"")+'</b></button></div>';
     h+=stepHtml(s,R,S.job);
     h+='</div><div class="bar">';
     if(s.dur&&!R.go)h+='<button class="pri" id="bgo">▶ ابدأ</button>';
@@ -383,13 +465,16 @@ function jbind(){document.querySelectorAll("[data-jt]").forEach(function(b){b.on
 var EDM=false,EDV=null,FXN=null;
 function fxNote(x){if(!x)return"";var t=new Date(x.at);return'<div style="font-size:16px;color:#b00020;margin-top:4px">✏️ عدّلها '+esc(x.by||"المدير")+' · '+("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)+" "+hm(x.at)+' · القيمة الأساسية: '+esc(Array.isArray(x.old)?x.old.join("، "):x.old)+'</div>'}/* EDV = {v: worker readings, fx: owner fixes} of the step being edited */function ed(p,t,ph){return'<span class="ed" contenteditable="true" data-ep="'+p+'"'+(ph?' data-ph="'+esc(ph)+'"':'')+'>'+esc(t==null?"":t)+'</span>'}
 function stepHtml(s,R,job){var h='';
-    nmJob(job);h+='<div class="card"><div class="sname">'+(EDM?ed("name",s.name):tc(s.name))+'</div>';
+    nmJob(job);h+='<div class="card"><div class="sname">'+(EDM?ed("name",s.name):tc(s.name))+'</div>';if(s.top)h+='<div style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:21px">'+String(s.top).split(" · ").map(function(x){return'<div><b>'+esc(x).replace(/([A-Za-z0-9][A-Za-z0-9 ()\-.]*[A-Za-z0-9)])/g,'<bdi dir="ltr">$1</bdi>')+'</b></div>'}).join("")+'</div>';
     if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x,i){return'<li>'+(EDM?ed("do."+i,x):tc(x))+'</li>'}).join("")+'</ol>';
     h+='</div>';
-    if(s.sid==="weigh"&&job.wt){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
+    var WF=s.sid==="weigh"&&s._fw?(s.fields||[]).filter(function(f){return /^w_/.test(f.id)}):[];
+    if(WF.length)h+='<div class="card"><div class="hint" style="font-size:20px;margin-bottom:6px">قبل الوزن: قِس الآن</div>'+WF.map(function(f){return fld(f,R,null)}).join("")+'</div>';
+    if(s.sid==="weigh"&&job.wt)h+=wtCard(job,R);
+    if(0){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
-    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q">'+(EDM?ed("mats."+k+".1",m[1])+' '+ed("mats."+k+".2",m[2]||""):'<bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||""))+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px">✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
+    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q">'+(EDM?ed("mats."+k+".1",m[1])+' '+ed("mats."+k+".2",m[2]||""):'<bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||""))+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px"'+(wkOK(s,R)?'':' disabled')+'>✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
     if(EDM&&!s.dur)h+='<div class="card"><div class="timer" style="font-size:30px">⏱ '+ed("dur","","فارغ = بلا عدّاد")+' د</div></div>';
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(EDM?'▶ ابدأ · '+ed("dur",s.dur)+' د':(R.go?"":fmt(s.dur*60)))+'</div>';
       if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
@@ -400,8 +485,12 @@ function stepHtml(s,R,job){var h='';
             (f&&!ok?'<button class="pri" data-ak="'+j+'" style="margin-top:6px">✓ نفّذتها</button>':''))+'</div>'}).join("")+'</div>';
         if(need)h+='<div style="color:#b00020;font-size:17px;margin-top:8px">أكّد كل ما يطلبه التنبيه (الزر الأخضر بجانبه) قبل «تم».</div>'}
       h+='</div>'}
-    if(s.fields&&s.fields.length){h+='<div class="card">';s.fields.forEach(function(f,k){h+=fld(f,R,EDM?k:null)});if(s.fields.some(function(f){return f.id==="scl_e"}))h+='<div id="sclchk" class="hint" style="font-size:20px">'+sclTxt(R)+'</div>';h+='</div>'}
+    var FF=(s.fields||[]).filter(function(f){return WF.indexOf(f)<0});if(FF.length){h+='<div class="card">';s.fields.forEach(function(f,k){if(WF.indexOf(f)<0)h+=fld(f,R,EDM?k:null)});if(s.fields.some(function(f){return f.id==="scl_e"}))h+='<div id="sclchk" class="hint" style="font-size:20px">'+sclTxt(R)+'</div>';h+='</div>'}
   return h}
+function wtCard(job,R){var W=job.wt,V=valsOf(job),WM={tf:"w_tf",ts:"w_ts",tsr:"w_tsr"},num=function(q,k){var a=null;if(q&&R&&WM[q[1]]&&R.v[WM[q[1]]]!=null&&R.v[WM[q[1]]]!=="")a=String(R.v[WM[q[1]]]);
+    if(a==null){var x=q&&V[q[0]]&&V[q[0]][q[1]];a=String(x==null?"":x)}a=a.replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
+  var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
+  return'<div class="card wt" id="wtc"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+'</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
 function sclTxt(R){var n=function(x){return parseFloat(String(R.v[x]==null?"":R.v[x]).replace(",","."))},k=n("scl_k"),r=n("scl_r"),e=n("scl_e");if(isNaN(k)||isNaN(r)||isNaN(e))return"";var w=r-e,d=Math.round((w-k)*10)/10;
   return"الميزان − الكيس الفارغ = "+(Math.round(w*10)/10)+" غ · المكتوب "+k+" غ · "+(Math.abs(d)<=Math.max(2,k*0.005)?"✓ الميزان صحيح":"⚠ فرق "+d+" غ: أعد الوزن، وإن بقي الفرق أبلغ المدير")}
 function fmt(sec){var n=sec<0,a=Math.abs(sec),h=Math.floor(a/3600),m=Math.floor(a%3600/60),x=a%60;return(n?"+":"")+(h?h+":":"")+("0"+m).slice(-2)+":"+("0"+x).slice(-2)}
@@ -427,7 +516,7 @@ function ready(s,R){if(s.dur&&!R.go)return false;if(s.sid==="weigh"&&wNext(s,R)>
   if((s.al||[]).some(function(a,j){return R.fa.indexOf(j)>=0&&!alOk(a,j,R)}))return false;
   return(s.fields||[]).every(function(f){if(!f.req)return true;var v=R.v[f.id];return v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)})}
 function bind(s,R){
-  document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=dig(e.value).trim();saveRun();var sc=$("sclchk");if(sc)sc.textContent=sclTxt(R);var b=$("bok");if(b)b.disabled=!ready(s,R)}});
+  document.querySelectorAll("[data-in]").forEach(function(e){e.oninput=function(){R.v[e.dataset.in]=dig(e.value).trim();saveRun();var sc=$("sclchk");if(sc)sc.textContent=sclTxt(R);var wc=$("wtc");if(wc&&S.job&&S.job.wt)wc.outerHTML=wtCard(S.job,R);document.querySelectorAll("[data-wk]").forEach(function(x){x.disabled=!wkOK(s,R)});var b=$("bok");if(b)b.disabled=!ready(s,R)}});
   document.querySelectorAll("[data-o]").forEach(function(e){e.onclick=function(){var f=(s.fields||[]).find(function(x){return x.id===e.dataset.f});
     if(f.type==="one")R.v[f.id]=R.v[f.id]===e.dataset.o?"":e.dataset.o;else{var a=R.v[f.id]||[],i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);R.v[f.id]=a}
     saveRun();render()}});
@@ -446,7 +535,7 @@ function shot(cb){var i=document.createElement("input");i.type="file";i.accept="
 function finish(s,R,J,c){J=J||S.job;c=c||S.cur;var end=Date.now();
   var rec={job:J._id,code:J.code,i:c.i,sid:s.sid||"",name:s.name,worker:S.worker,wid:S.wid||"",go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
   fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(rec),at:end}).catch(function(){});
-  S.done[R.key]=1;S.done[c.i!=null?J._id+"#"+c.i:R.key]=1;saveDone();delete S.runs[R.key];S.run=null;saveRun();pickJob();render()}
+  S.done[R.key]=1;if(!J.dp)S.done[c.i!=null?J._id+"#"+c.i:R.key]=1;else{var lv=dpLV();lv[s.sid]=R.v;localStorage.setItem("dp_v_"+dday(),JSON.stringify(lv))}saveDone();delete S.runs[R.key];S.run=null;saveRun();pickJob();render()}
 
 /* ---------- timer + alarms ---------- */
 var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();for(var k=0;k<(n||3);k++){var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.value=.4;o.start(AC.currentTime+k*.5);o.stop(AC.currentTime+k*.5+.3)}}catch(e){}
