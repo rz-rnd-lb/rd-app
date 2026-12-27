@@ -58,6 +58,7 @@ td.c{font-weight:700;color:var(--p);width:30%;font-family:Arial,sans-serif;lette
 #ln button{min-width:200px;padding:18px 26px;font-size:24px;border-radius:18px;box-shadow:0 4px 14px #6f0a4214}
 input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-security:none}
 #bat{position:fixed;top:0;left:0;right:0;z-index:70;background:#b00020;color:#fff;text-align:center;font-size:24px;font-weight:700;padding:10px;display:none}
+.apv input,.apv textarea,.apv button,.apv select,.apv .chip,.apv [data-o]{opacity:.45;filter:grayscale(1)}
 #wm{position:fixed;left:0;top:0;pointer-events:none;z-index:50;font-size:26px;font-weight:700;color:#6F0A42;opacity:.13;white-space:nowrap;direction:ltr;transition:transform 6s linear}
 .ed{outline:2px dashed #b00020;outline-offset:2px;border-radius:6px;padding:0 4px;min-width:34px;display:inline-block;background:#FFF8FB;-webkit-user-select:text;user-select:text}
 .ed:empty:before{content:attr(data-ph);color:#aaa}.chipe{display:inline-block;margin:4px;padding:6px 10px;border:2px solid var(--line);border-radius:22px}
@@ -69,7 +70,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.30",BUILD="1798400022";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.31",BUILD="1798401201";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -282,7 +283,8 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   var h=aBar()+'<div class="main" style="position:relative">';
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;
-  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
+  if(!A.inl&&!d)h+='<div class="card" style="border:2px dashed #8a6d00;background:#fff8e1;color:#6d5200;font-size:19px">👁 معاينة فقط: الخانات وزر «ابدأ» و«تم» تعمل عند العامل بعد «✅ سلّم للعامل».</div>';
+  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+(A.inl?'':' apv')+'" style="'+(A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+'<div class="bar" style="border-radius:16px">'+(s.dur?'<button class="pri">▶ ابدأ</button>':'<button class="pri" disabled>✓ تم</button>')+'</div></div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -557,7 +559,7 @@ var EDM=false,EDV=null,FXN=null;
 function fxNote(x){if(!x)return"";var t=new Date(x.at);return'<div style="font-size:16px;color:#b00020;margin-top:4px">✏️ عدّلها '+esc(x.by||"المدير")+' · '+("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)+" "+hm(x.at)+' · القيمة الأساسية: '+esc(Array.isArray(x.old)?x.old.join("، "):x.old)+'</div>'}/* EDV = {v: worker readings, fx: owner fixes} of the step being edited */function ed(p,t,ph){return'<span class="ed" contenteditable="true" data-ep="'+p+'"'+(ph?' data-ph="'+esc(ph)+'"':'')+'>'+esc(t==null?"":t)+'</span>'}
 function stepHtml(s,R,job){var h='';
     nmJob(job);h+='<div class="card"><div class="sname">'+(EDM?ed("name",s.name):tc(s.name))+'</div>';if(s.top)h+='<div style="background:#FFF3D6;border:2px solid #E0A100;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:21px">'+String(s.top).split(" · ").map(function(x){return'<div><b>'+esc(x).replace(/([A-Za-z0-9][A-Za-z0-9 ()\-.]*[A-Za-z0-9)])/g,'<bdi dir="ltr">$1</bdi>')+'</b></div>'}).join("")+'</div>';
-    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x,i){return'<li>'+(EDM?ed("do."+i,x):tc(x))+'</li>'}).join("")+'</ol>';
+    if(s.do&&s.do.length)h+='<ol class="do">'+s.do.map(function(x,i){var wl=!EDM&&s.sid==="weigh"?wtLine(job,R,x):null;return'<li>'+(EDM?ed("do."+i,x):(wl!=null?wl:tc(x)))+'</li>'}).join("")+'</ol>';
     h+='</div>';
     var WF=s.sid==="weigh"&&s._fw?(s.fields||[]).filter(function(f){return /^w_/.test(f.id)}):[];
     if(WF.length)h+='<div class="card"><div class="hint" style="font-size:20px;margin-bottom:6px">قبل الوزن: قِس الآن</div>'+WF.map(function(f){return fld(f,R,null)}).join("")+'</div>';
@@ -565,7 +567,7 @@ function stepHtml(s,R,job){var h='';
     if(0){var W=job.wt,V=valsOf(job),num=function(q,k){var x=q&&V[q[0]]&&V[q[0]][q[1]];var a=String(x==null?"":x).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
       var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
       h+='<div class="card wt"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+' في الخطوات السابقة</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
-    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q">'+(EDM?ed("mats."+k+".1",m[1])+' '+ed("mats."+k+".2",m[2]||""):'<bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||""))+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px"'+(wkOK(s,R)?'':' disabled')+'>✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
+    if(s.mats&&s.mats.length){var W1=s.sid==="weigh",nx=W1?wNext(s,R):-1,wtN=W1?wtNum(job,R):null;h+='<div class="card">'+(W1?'<div class="hint" style="margin-bottom:6px">زِن مادة مادة بالترتيب، واضغط «✓ وزنتها» بعد كل مادة.</div>':'')+'<table>'+s.mats.map(function(m,k){var d=W1&&R.v["ok_w"+k];return'<tr><td class="c">'+tcode(m[0],m[3])+'</td><td class="q">'+(EDM?ed("mats."+k+".1",m[1])+' '+ed("mats."+k+".2",m[2]||""):'<bdi dir="ltr">'+esc(m[1])+'</bdi> '+esc(m[2]||"")+(W1&&/^ماء/.test(m[3]||NM[m[0]]||"")&&wtN!=null?' <span style="color:#b00020;font-weight:700;white-space:nowrap">· <bdi dir="ltr">'+esc(wtN)+'</bdi> °م</span>':""))+'</td>'+(W1?'<td style="text-align:left;width:1%;white-space:nowrap">'+(d?'<span style="color:#2e7d32;font-size:18px">✓ وُزنت '+esc(d)+'</span>':(k===nx?'<button class="pri" data-wk="'+k+'" style="width:auto;padding:8px 16px"'+(wkOK(s,R)?'':' disabled')+'>✓ وزنتها</button>':''))+'</td>':'')+'</tr>'}).join("")+'</table>'+'</div>'}
     if(EDM&&!s.dur)h+='<div class="card"><div class="timer" style="font-size:30px">⏱ '+ed("dur","","فارغ = بلا عدّاد")+' د</div></div>';
     if(s.dur){h+='<div class="card"><div class="timer" id="tm">'+(EDM?'▶ ابدأ · '+ed("dur",s.dur)+' د':(R.go?"":fmt(s.dur*60)))+'</div>';
       if(s.al&&s.al.length){var need=0;h+='<div class="al">'+s.al.map(function(a,j){var f=R.fa.indexOf(j)>=0,ok=alOk(a,j,R)?(R.v["ok_a"+j]||"✓"):"";if(f&&!ok)need++;
@@ -578,8 +580,13 @@ function stepHtml(s,R,job){var h='';
       h+='</div>'}
     var FF=(s.fields||[]).filter(function(f){return WF.indexOf(f)<0});if(FF.length){h+='<div class="card">';s.fields.forEach(function(f,k){if(WF.indexOf(f)<0)h+=fld(f,R,EDM?k:null)});if(s.fields.some(function(f){return f.id==="scl_e"}))h+='<div id="sclchk" class="hint" style="font-size:20px">'+sclTxt(R)+'</div>';h+='</div>'}
   return h}
+/* the water temperature also goes into the weigh text itself (Riyad 27-12: «أين الحرارة؟») */
+/* readings typed on today's prep page (room, starter, flour temperature) feed the water temperature of every dough (Riyad 27-12) */
+function wtDP(job,q){try{if(!S.DP)return null;var sid=q[0];if(sid==="mat"){var f=jmats(job).filter(function(m){return m.k==="fl"})[0];if(!f)return null;sid="fl_"+f.c}var v=dpV(sid)[q[1]];return v==null||v===""?null:v}catch(e){return null}}
+function wtNum(job,R){if(!job||!job.wt)return null;var m=wtCard(job,R).match(/<bdi dir="ltr">([^<]*)<\/bdi> °م/);return m?m[1]:null}
+function wtLine(job,R,x){if(!job.wt||x.indexOf("بالحرارة المطلوبة")<0)return null;var c=wtCard(job,R),m=c.match(/<bdi dir="ltr">([^<]*)<\/bdi> °م/);return esc(x).replace("بالحرارة المطلوبة","بالحرارة المطلوبة: "+(m?'<b style="color:#b00020"><bdi dir="ltr">'+m[1]+"</bdi> °م</b>":"(تُحسب تلقائياً من أرقام صفحة التحضير)"))}
 function wtCard(job,R){var W=job.wt,V=valsOf(job),WM={tf:"w_tf",ts:"w_ts",tsr:"w_tsr"},num=function(q,k){var a=null;if(q&&R&&WM[q[1]]&&R.v[WM[q[1]]]!=null&&R.v[WM[q[1]]]!=="")a=String(R.v[WM[q[1]]]);
-    if(a==null){var x=q&&V[q[0]]&&V[q[0]][q[1]];a=String(x==null?"":x)}a=a.replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
+    if(a==null){var x=q&&V[q[0]]&&V[q[0]][q[1]];if((x==null||x==="")&&q)x=wtDP(job,q);a=String(x==null?"":x)}a=a.replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
   var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
   return'<div class="card wt" id="wtc"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+'</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
 function sclTxt(R){var n=function(x){return parseFloat(String(R.v[x]==null?"":R.v[x]).replace(",","."))},k=n("scl_k"),r=n("scl_r"),e=n("scl_e");if(isNaN(k)||isNaN(r)||isNaN(e))return"";var w=r-e,d=Math.round((w-k)*10)/10;
