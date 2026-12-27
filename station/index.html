@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.25",BUILD="1798350653";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.26",BUILD="1798365136";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -172,9 +172,11 @@ function alogin(msg){aInit();$("app").innerHTML=box('<div style="font-size:20px"
       if(!u||String(u.email||"").toLowerCase()!==AEMAIL){aauth.signOut();throw{code:"x"}}return aload()}).catch(function(e){
       $("lm").textContent=e&&e.code==="auth/network-request-failed"?"لا يوجد اتصال بالإنترنت":(e&&e.code==="nojob"?"لا توجد عجنة مفتوحة على التابلت":(e&&e.code==="read"?"تعذّرت قراءة الخطوات من الخادم":"كلمة السرّ غير صحيحة"));
       if(e&&(e.code==="nojob"||e.code==="read"))aauth.signOut().catch(function(){})})}}
-function aload(){return Promise.all([afs.collection("st_q").get({source:"server"}),afs.collection("st_in").get({source:"server"})]).catch(function(){throw{code:"read"}}).then(function(r){
+function aload(){return Promise.all([afs.collection("st_q").get({source:"server"}),afs.collection("st_in").get({source:"server"}),afs.collection("st_lib").get({source:"server"}).catch(function(){return null})]).catch(function(){throw{code:"read"}}).then(function(r){
     var op=[],jobs={};r[0].docs.forEach(function(d){var j=dec(d.data());if(!j)return;jobs[d.id]=j;if(j.closed)return;op.push({id:d.id,j:j,raw:d.data().__j})});
-    if(!op.length)throw{code:"nojob"};op.sort(function(a,b){return(a.j.at||0)-(b.j.at||0)});AJ={op:op,jobs:jobs,ins:r[1].docs};
+    var lib=[];if(r[2])r[2].docs.forEach(function(d){var x=dec(d.data());if(x&&x.steps&&x.steps.length)lib.push(x)});lib.sort(function(a,b){return FLO.indexOf(a.fk)-FLO.indexOf(b.fk)});
+    if(!op.length&&!lib.length)throw{code:"nojob"};op.sort(function(a,b){return(a.j.at||0)-(b.j.at||0)});AJ={op:op,jobs:jobs,ins:r[1].docs,lib:lib};
+    if(!op.length){AHOME=0;aLast=Date.now();return apick()}
     if(op.length>1||AHOME){AHOME=0;aLast=Date.now();return apick()}return aopen(0)})}
 /* owner home (Riyad «ثبت» 26-12): from any review screen back to the doughs list, no password */
 /* quick exit (Riyad 26-12): one tap from any review screen; asks once only if edits are unsaved */
@@ -187,11 +189,12 @@ document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.targe
   $("oh").onclick=function(){$("ov").style.display="none";ahome()}});
 var AJ=null;
 /* two doughs on the tablet: the owner picks which one to review; each shows all its steps and readings */
-function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main">';
+function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · '+(AJ.op.length?'على التابليت '+AJ.op.length+' عجنات مفتوحة':'لا توجد عجنة مفتوحة على التابليت')+'</b></div><div class="main">';
   AJ.op.forEach(function(o,n){var d=adone(o),t=o.j.steps.length,dn=o.j.steps.filter(function(s,k){return d[s.sid||""]||d["#"+k]}).length,nx=o.j.steps.find(function(s,k){return !s.skip&&!(d[s.sid||""]||d["#"+k])});
     h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button></div>'});
   var M=aDPmem();if(M.length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button></div>'+h.slice(h.indexOf('<div class="main">')+18);
-  h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};
+  if((AJ.lib||[]).length)h=h.replace('<div class="main">','<div class="main"><div class="card" style="background:#FFF8E6;border:2px solid #E0A100"><div class="sname">➕ عجنة جديدة</div><div style="font-size:19px">اختر العجينة ثم النكهة: تُفتح آخر وصفة مسجّلة لها بكل خطواتها، تراجعها وتعدّلها، ثم «سلّم للعامل».</div><button class="pri" id="a_nw" style="margin-top:10px">➕ عجنة جديدة</button></div>');
+  h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};if($("a_nw"))$("a_nw").onclick=function(){aLast=Date.now();anew()};
   document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});$("a_q").onclick=function(){aout("")}}
 /* doughs that will use today's prep page = open doughs with no step done after their own prep steps */
 function aDPmem(){var m=AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})});AJ.dpPrev=!m.length;return m.length?m:AJ.op.slice()}
@@ -201,6 +204,30 @@ function aopenDP(){var M=aDPmem(),mem=M.map(function(o){var j=JSON.parse(o.raw);
   var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(x&&x.job===P._id&&x.kind!=="go")done[x.sid||""]={end:x.end,worker:x.worker,v:x.v||{}}});
   A={dp:1,id:P._id,raw:"",mem:M,job:P,i:0,done:done,log:[],fx:[],ed:false,n:"dp"};A.b0=JSON.stringify(P.steps);A.f0="{}";
   for(var k=0;k<P.steps.length;k++){if(!aDone(k)&&!P.steps[k].skip){A.i=k;break}}aview()}
+/* ---------- new dough from the flavour library (Riyad «ثبت» 27-12) ----------
+   owner: «➕ عجنة جديدة» → dough → flavour → the latest recipe of that flavour opens with all its steps → edit → «سلّم للعامل» creates the job.
+   the next new dough of the day waits for the start of the previous dough's rest (job.after with its batch). */
+var FLO=["wf","dt","ol","or","mg","ww"];
+function ahdr(t){return'<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px;display:flex;justify-content:space-between;align-items:center"><b>وضع المدير · '+t+'</b><button id="a_bk" style="width:auto;padding:6px 16px;font-size:18px;background:#fff;color:#b00020;border:0;border-radius:20px;font-weight:700">🏠 الرئيسية</button></div>'}
+function anew(dough){var L=AJ.lib||[],ds=[];L.forEach(function(x){var d=x.dough||"سوردو البيسترو";if(ds.indexOf(d)<0)ds.push(d)});
+  if(!dough&&ds.length===1)dough=ds[0];var h=ahdr("عجنة جديدة")+'<div class="main">';
+  if(!dough){h+='<div class="sname" style="margin-bottom:10px">1) اختر العجينة</div>';ds.forEach(function(d,k){h+='<button class="pri" data-nd="'+k+'" style="margin-bottom:12px">'+esc(d)+'</button>'})}
+  else{h+='<div class="card"><div style="font-size:19px">العجينة: <b>'+esc(dough)+'</b></div></div><div class="sname" style="margin:10px 0">2) اختر النكهة</div>';
+    L.forEach(function(x,k){if((x.dough||"سوردو البيسترو")!==dough)return;h+='<div class="card"><div class="sname">'+esc(x.nm||x.fk)+'</div><div style="font-size:17px;color:#7d6672">آخر وصفة: '+esc(x.title||x.tid)+(x.qty?' · '+esc(x.qty):'')+' · '+x.steps.length+' خطوة</div><button class="pri" data-nf="'+k+'" style="margin-top:10px">افتح «'+esc(x.nm||x.fk)+'»</button></div>'})}
+  h+='</div>';$("app").innerHTML=h;wm();$("a_bk").onclick=function(){aLast=Date.now();apick()};
+  document.querySelectorAll("[data-nd]").forEach(function(b){b.onclick=function(){aLast=Date.now();anew(ds[+b.dataset.nd])}});
+  document.querySelectorAll("[data-nf]").forEach(function(b){b.onclick=function(){aLast=Date.now();anewOpen(L[+b.dataset.nf])}})}
+function ddm(){var d=new Date();return("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)}
+/* the previous dough of today that has not started its rest yet: the new one waits for that start */
+function aprev(){var t0=new Date();t0.setHours(0,0,0,0);var c=AJ.op.filter(function(o){return(o.j.at||0)>=t0.getTime()&&!o.j.test&&(o.j.steps||[]).some(function(s){return s.sid==="rest1"})});
+  c=c.filter(function(o){var d=adone(o);if(d.rest1)return false;return !AJ.ins.some(function(z){var x=dec(z.data());var jo=x&&AJ.jobs[x.job];return x&&x.kind==="go"&&x.sid==="rest1"&&jo&&jo.tid===o.j.tid&&jo.b===o.j.b})});
+  c.sort(function(a,b){return(b.j.at||0)-(a.j.at||0)});return c[0]||null}
+function anewOpen(L){var day=ddm(),b=String(L.fk||"N").toUpperCase()+"-"+day.replace("-",""),n=1,used=function(x){return Object.keys(AJ.jobs).some(function(id){var z=AJ.jobs[id];return z&&z.tid===L.tid&&z.b===x})};
+  while(used(n>1?b+"-"+n:b))n++;if(n>1)b+="-"+n;
+  var j={code:(L.nm||L.fk)+" · "+day+(n>1?" ("+n+")":""),tid:L.tid,b:b,base:L.base,lib:1,fk:L.fk,title:L.title||"",steps:JSON.parse(JSON.stringify(L.steps)),wt:L.wt||null,at:Date.now(),closed:0,test:0,after:null};
+  var P=aprev();if(P)j.after={tid:P.j.tid,b:P.j.b,sid:"rest1",txt:"تبدأ عند بداية الترييح في «"+(P.j.code||"العجنة السابقة")+"»"};
+  var id="j"+Date.now().toString(36);fixJob(j);j._id=id;if(!window.NODP){dpMat(j);fixWeigh(j)}
+  A={nw:1,id:id,raw:"",job:j,i:0,done:{},log:[],fx:[],ed:true,n:"new"};j.fix={};A.b0=JSON.stringify(j.steps);A.f0="{}";aLast=Date.now();aview()}
 /* the owner's edits of prep-page steps are kept in every dough that uses it (job.dpx[sid]) */
 function awriteDP(cb){var X=A,now=Date.now(),b=JSON.parse(X.b0||"[]"),ch={};X.job.steps.forEach(function(s,k){if(JSON.stringify(s)!==JSON.stringify(b[k]))ch[s.sid]=s});
   Promise.all(X.mem.map(function(o){return afs.collection("st_q").doc(o.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==o.raw)throw{code:"chg"}})})).then(function(){
@@ -218,10 +245,10 @@ function aopen(n){var best=AJ.op[n];if(!best)return;
     aLast=Date.now();aview()}
 function aFx(fx){var o={};Object.keys(fx||{}).forEach(function(k){var m=fx[k]||{},ks=Object.keys(m);if(ks.length){o[k]={};ks.forEach(function(f){o[k][f]=m[f].v})}});return o}
 /* what is really unsaved: names of changed steps + corrected readings */
-function aWhat(){if(!A)return[];var w=[],b=JSON.parse(A.b0||"[]");A.job.steps.forEach(function(s,k){if(JSON.stringify(s)!==JSON.stringify(b[k]))w.push("الخطوة "+(k+1)+": "+(s.name||""))});
+function aWhat(){if(!A)return[];var w=A.nw?["عجنة جديدة: "+(A.job.code||"")+(A.job.after?" · "+A.job.after.txt:"")]:[],b=JSON.parse(A.b0||"[]");A.job.steps.forEach(function(s,k){if(JSON.stringify(s)!==JSON.stringify(b[k]))w.push("الخطوة "+(k+1)+": "+(s.name||""))});
   var f0=JSON.parse(A.f0||"{}"),f1=aFx(A.job.fix);Object.keys(f1).forEach(function(k){Object.keys(f1[k]).forEach(function(f){if(!f0[k]||f0[k][f]!==f1[k][f])w.push("تصحيح: "+(((A.job.fix[k]||{})[f]||{}).label||f))})});
   Object.keys(f0).forEach(function(k){Object.keys(f0[k]).forEach(function(f){if(!f1[k]||f1[k][f]==null)w.push("إلغاء تصحيح: "+f)})});return w}
-function aDirt(){A.ed=aWhat().length>0;return A.ed}
+function aDirt(){A.ed=!!A.nw||aWhat().length>0;return A.ed}
 function aWhy(){var w=aWhat();return w.length?'<ul style="text-align:right;font-size:19px">'+w.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul>':""}
 function aDone(k){var s=A.job.steps[k]||{};return A.done[s.sid||""]||A.done["#"+k]||null}
 function aBar(){var s=A.job.steps[A.i],d=aDone(A.i),n=A.job.steps.length,st=d?'✓ أنهاها: '+esc(d.worker||"")+' '+(d.end?hm(d.end):""):(s.skip?'⏭ تُخطّى':'لم تبدأ بعد');
@@ -280,12 +307,17 @@ function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){retu
 function aLog(before,s){A.ed=true;A.log.push({at:Date.now(),i:A.i,sid:s.sid||"",name:s.name||"",before:before,after:JSON.stringify(s)})}
 var TXI='style="direction:rtl;text-align:right;font-size:21px;padding:10px 14px"';
 /* one write of the review; cb(newRaw) on success */
-function awrite(cb){var X=A;if(X.dp)return awriteDP(cb);
+function awrite(cb){var X=A;if(X.dp)return awriteDP(cb);if(X.nw)return awriteNew(cb);
   afs.collection("st_q").doc(X.id).get({source:"server"}).then(function(d){if(!d.exists||d.data().__j!==X.raw)throw{code:"chg"};
     var j=JSON.parse(X.raw),now=Date.now();j.steps=X.job.steps;j.fix=X.job.fix;j.rev=(j.rev||0)+1;j.edAt=now;var nr=JSON.stringify(j);
     return afs.collection("st_q").doc(X.id).set({__j:nr,at:now}).then(function(){
       return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",rev:j.rev,at:now,changes:X.log,fixes:X.fx}),at:now}).catch(function(){})}).then(function(){return nr})}).then(function(nr){cb(nr)}).catch(function(e){
     ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة (إرسال جديد من تطبيق R&D). لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «💾 احفظ» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})}
+function awriteNew(cb){var X=A,ref=afs.collection("st_q").doc(X.id);ref.get({source:"server"}).then(function(d){if(d.exists)throw{code:"chg"};
+    var j=JSON.parse(JSON.stringify(X.job)),now=Date.now();delete j._id;j.at=now;j.rev=1;j.edAt=now;var nr=JSON.stringify(j);
+    return ref.set({__j:nr,at:now}).then(function(){X.nw=0;X.raw=nr;
+      return afs.collection("st_log").add({__j:JSON.stringify({kind:"new",job:X.id,code:j.code||"",tid:j.tid||"",b:j.b||"",fk:j.fk||"",at:now,changes:X.log}),at:now}).catch(function(){})}).then(function(){return nr})}).then(function(nr){cb(nr)}).catch(function(e){
+    ask("<p>"+(e&&e.code==="permission-denied"?"الخادم رفض إنشاء العجنة: قواعد Firebase الجديدة لم تُلصق بعد.":"تعذّر إنشاء العجنة. تأكد من الإنترنت ثم اضغط «سلّم للعامل» مرة ثانية.")+"</p>","حسناً",null,function(){aview()})})}
 /* «💾 احفظ» (Riyad 26-12): write and stay on the same step in owner mode */
 function astay(){if(!A)return;if(!aDirt()){toastA("لا يوجد تعديل جديد للحفظ");return}var X=A;
   awrite(function(nr){if(A!==X)return;X.raw=nr;X.b0=JSON.stringify(X.job.steps);X.f0=JSON.stringify(aFx(X.job.fix));X.log=[];X.fx=[];toastA("✓ حُفظ");aview()})}
@@ -455,9 +487,9 @@ function sdone0(j,k){if(S.done[j._id+"#"+k]||S.done[skey(j,k)])return true;var s
   return(S.inAll||[]).some(function(x){return x.sid===sid&&same(x.job,j)})}
 /* job.after = {tid, sid}: this job stays locked until a job of trial tid has started step sid (10C waits for the start of 10B's rest) */
 function lockOf(j){if(j&&!j.dp&&S.DP&&S.DP.mem.indexOf(j)>=0&&!dpDone())return"تبدأ بعد انتهاء «التحضير»";var A=j&&j.after;if(!A||!A.tid)return null;var sid=A.sid||"rest1";
-  var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid};
+  var hit=function(id){var x=(S.jobs||{})[id];return !!x&&x.tid===A.tid&&(!A.b||x.b===A.b)};
   if((S.goAll||[]).concat(S.inAll||[]).some(function(x){return x.sid===sid&&hit(x.job)}))return null;
-  var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|")>=0});
+  var tail="|"+sid,ok=Object.keys(S.runs||{}).some(function(k){var R=S.runs[k];return R&&R.go&&k.slice(-tail.length)===tail&&k.indexOf(A.tid+"|"+(A.b?A.b+"|":""))>=0});
   if(ok)return null;var p=(S.open||[]).find(function(o){return o.tid===A.tid});
   return A.txt||("تبدأ عند بداية الترييح في "+(p?p.code:"العجنة السابقة"))}
 function curOf(j){if(!j||!j.steps)return null;
