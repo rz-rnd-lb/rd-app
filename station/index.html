@@ -71,7 +71,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.32",BUILD="1798402878";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.33",BUILD="1798403435";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -183,7 +183,9 @@ function aload(){return aread().then(function(){var op=AJ.op;
 /* owner home (Riyad «ثبت» 26-12): from any review screen back to the doughs list, no password */
 /* quick exit (Riyad 26-12): one tap from any review screen; asks once only if edits are unsaved */
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-aexit]");if(!b)return;
-  if(A&&aDirt())return ask('<p>عندك تعديلات غير محفوظة، ستضيع إن خرجت:</p>'+aWhy(),"خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")});aout("")});
+  if(A&&aDirt())return ask('<p>عندك تعديلات غير محفوظة، ستضيع إن خرجت:</p>'+aWhy(),"خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")});aExitAsk()});
+/* every owner exit asks first (Riyad 27-12: a mistaken tap must not throw him out) */
+function aExitAsk(){ask("<p>الخروج من وضع المدير؟</p>","نعم، اخرج","رجوع",function(y){if(y)aout("")})}
 var AHOME=0;function ahome(){AHOME=1;A=null;aload().catch(function(){AHOME=0;aout("افتح وضع المدير من جديد")})}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-ahome]");if(!b||!A)return;
   if(!aDirt())return ahome();
@@ -196,7 +198,7 @@ function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding
     h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button><button class="sec" data-ac="'+n+'" style="margin-top:8px">🏁 أغلق هذه العجنة</button></div>'});
   var M=aDPmem();if(M.length||(AJ.lib||[]).length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(!AJ.op.length?'لا توجد عجنة مفتوحة بعد: افتح التحضير، واختر النكهة في الخطوة «اختر النكهة».':AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button>'+((AJ.lib||[]).length?'<button class="sec" id="a_d6" style="margin-top:10px">↩ عجنة أخرى (الخطوة «اختر النكهة»)</button>':'')+'</div>'+h.slice(h.indexOf('<div class="main">')+18);
   h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};if($("a_d6"))$("a_d6").onclick=function(){aLast=Date.now();aopenDP("flv")};
-  document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});document.querySelectorAll("[data-ac]").forEach(function(b){b.onclick=function(){aLast=Date.now();aclose(AJ.op[+b.dataset.ac])}});$("a_q").onclick=function(){aout("")}}
+  document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});document.querySelectorAll("[data-ac]").forEach(function(b){b.onclick=function(){aLast=Date.now();aclose(AJ.op[+b.dataset.ac])}});$("a_q").onclick=function(){aExitAsk()}}
 function aclose(o,then){if(!o)return;ask('<p>إغلاق «<b>'+esc(o.j.code||"")+'</b>»؟</p><p>تختفي عن العامل نهائياً. القراءات التي سُجّلت تبقى محفوظة.</p>',"🏁 أغلقها","رجوع",function(y){if(!y)return;
     var ref=afs.collection("st_q").doc(o.id);ref.get({source:"server"}).then(function(d){if(!d.exists)throw{code:"chg"};var j=JSON.parse(d.data().__j),now=Date.now();j.closed=1;j.closedAt=now;j.closedBy="owner";
       return ref.set({__j:JSON.stringify(j),at:now}).then(function(){return afs.collection("st_log").add({__j:JSON.stringify({kind:"close",job:o.id,code:j.code||"",tid:j.tid||"",b:j.b||"",at:now}),at:now}).catch(function(){})})}).then(function(){toastA("✓ أُغلقت");if(then)aread().then(then);else ahome()}).catch(function(){
@@ -256,7 +258,7 @@ function awriteDP(cb){var X=A,now=Date.now(),b=JSON.parse(X.b0||"[]"),ch={};X.jo
       return afs.collection("st_q").doc(o.id).set({__j:nr,at:now}).then(function(){o.raw=nr})}))}).then(function(){
     return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:"التحضير",at:now,changes:X.log,jobs:X.mem.map(function(o){return o.id})}),at:now}).catch(function(){})}).then(function(){cb("")}).catch(function(e){
     ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة. لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «💾 احفظ» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})}
-function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||!x.job)return;var o=AJ.jobs[x.job];
+function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||x.kind==="cancel"||!x.job)return;var o=AJ.jobs[x.job];
       if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);done[k]={end:x.end,worker:x.worker,v:x.v||{}}}});return done}
 function aopen(n){var best=AJ.op[n];if(!best)return;
     var done=adone(best);
@@ -285,7 +287,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   var run=!d&&!A.inl&&!s.skip;CTX=null;if(run){var J=aJ(),c={i:A.i,s:s};R=runOf(skey(J,A.i));CTX={J:J,c:c,R:R}}
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;LIVE=A.inl?null:s;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;LIVE=null;
-  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' disabled')+'>✓ تم</button>')+'</div>':'')+'</div>';
+  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' disabled')+'>✓ تم</button>'+(s.dur&&R.go?'<button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -306,7 +308,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
       if(f.type==="one")setFx(f.id,e.dataset.o);else{var a=(Array.isArray(cur)?cur:String(cur||"").split("، ").filter(Boolean)).slice(),i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);setFx(f.id,a)}}});
     document.querySelectorAll(".arv [data-in]").forEach(function(e){e.onchange=function(){var nv=dig(e.value).trim();if(nv===String(R.v[e.dataset.in]==null?"":R.v[e.dataset.in]))return;setFx(e.dataset.in,nv)}})}
   $("a_p").onclick=function(){A.i=astep(-1);aview()};$("a_n").onclick=function(){A.i=astep(1);aview()};
-  if(run)bind(s,R);aLive(s);
+  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
   $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
@@ -330,6 +332,11 @@ function inlSave(s){var b=JSON.stringify(s),c=JSON.parse(b),num=function(x){retu
   A.inl=false;if(JSON.stringify(c)!==b){Object.keys(s).forEach(function(k){delete s[k]});Object.assign(s,c);aLog(b,s)}aview()}
 /* the job the owner runs a step of: same keys as the worker's copy, so a started step continues on either side */
 function aJ(){return{_id:A.id,code:A.job.code,tid:A.job.tid,b:A.job.b,test:A.job.test,dp:A.dp?1:0,steps:A.job.steps,wt:A.job.wt}}
+/* «⏹ أوقف العدّاد وألغِ البدء» (owner only): timer and alarms back to the start, typed readings and weighed materials stay */
+function aCancel(s,R){ask("<p>إلغاء بدء هذه الخطوة؟ يرجع العدّاد إلى أوله.</p><p style=\"font-size:18px\">القراءات والمواد الموزونة تبقى كما هي.</p>","نعم، ألغِ البدء","رجوع",function(y){if(!y)return;
+    var J=aJ(),g=R.go,now=Date.now();R.go=null;R.fa=[];delete R.endA;Object.keys(R.v).forEach(function(k){if(/^ok_a/.test(k))delete R.v[k]});R.sh=now;saveRun();
+    try{if(auth&&auth.currentUser)fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"cancel",job:J._id,code:J.code,i:A.i,sid:s.sid||"",name:s.name,worker:OWNNAME,wid:"OWNER",own:1,go:g,at:now}),at:now}).catch(function(){})}catch(e){}
+    toastA("⏹ أُلغي بدء الخطوة");aview()})}
 function aCanRun(){if(!(auth&&auth.currentUser)){ask("<p>التابليت غير مسجّل بحساب الجهاز، فلا تُحفظ القراءة. سجّل الجهاز أولاً.</p>","حسناً",null,function(){});return false}
   if(A.nw){ask("<p>احفظ العجنة الجديدة أولاً بـ «💾 احفظ»، ثم نفّذ الخطوة.</p>","حسناً",null,function(){});return false}return true}
 var FRZ=/^(prep|stw|str|fl_.*|nb_.*)$/;
@@ -515,8 +522,10 @@ function start(){if(unq)unq();if(unin)unin();
     S.jobs={};var op=[];q.docs.forEach(function(d){var j=dec(d.data());if(!j)return;fixJob(j);S.jobs[d.id]={tid:j.tid||"",b:j.b||"",test:j.test?1:0};if(j.closed)return;j._id=d.id;op.push(j)});
     op.sort(function(a,b){return(a.at||0)-(b.at||0)});S.real=op;S.open=op;
     S.qerr="";S.qn=q.docs.length;pickJob();render()},function(e){S.qerr=(e&&e.code)||"error";render()});
-  unin=fs.collection("st_in").onSnapshot(function(q){var dn={};
-    S.vals={};S.inAll=[];S.goAll=[];S.dpIn={};q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind==="go")S.goAll.push({job:j.job,sid:j.sid||""});if(j&&j.job&&j.kind==="dp")S.dpIn[j.job+"#"+(j.sid||"")]=1;if(j&&j.job&&j.kind!=="go"&&j.kind!=="dp"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+  unin=fs.collection("st_in").onSnapshot(function(q){var dn={},GO=[],CX={};
+    S.vals={};S.inAll=[];S.goAll=[];S.dpIn={};q.docs.forEach(function(d){var j=dec(d.data());if(j&&j.job&&j.kind==="go")GO.push({job:j.job,sid:j.sid||"",go:j.go});if(j&&j.job&&j.kind==="cancel")CX[j.job+"#"+(j.sid||"")]=Math.max(CX[j.job+"#"+(j.sid||"")]||0,j.go||0);if(j&&j.job&&j.kind==="dp")S.dpIn[j.job+"#"+(j.sid||"")]=1;if(j&&j.job&&j.kind!=="go"&&j.kind!=="dp"&&j.kind!=="cancel"){dn[j.job+"#"+j.i]=1;S.inAll.push({job:j.job,sid:j.sid||""});var o=S.vals[j.job]=S.vals[j.job]||{};o[j.sid||""]=Object.assign(o[j.sid||""]||{},j.v||{})}});
+    /* a start the owner cancelled no longer counts (Riyad 27-12) */
+    S.goAll=GO.filter(function(g){return !(CX[g.job+"#"+g.sid]>=(g.go||0))});
     Object.keys(dn).forEach(function(k){S.done[k]=1});pickJob();render()},function(){});
   render()}
 function loadDone(){try{S.done=JSON.parse(localStorage.getItem("st_done")||"{}")}catch(e){S.done={}}}
