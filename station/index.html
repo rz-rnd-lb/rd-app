@@ -69,7 +69,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.23",BUILD="1798350213";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.24",BUILD="1798350473";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -190,14 +190,14 @@ var AJ=null;
 function apick(){A=null;var h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main">';
   AJ.op.forEach(function(o,n){var d=adone(o),t=o.j.steps.length,dn=o.j.steps.filter(function(s,k){return d[s.sid||""]||d["#"+k]}).length,nx=o.j.steps.find(function(s,k){return !s.skip&&!(d[s.sid||""]||d["#"+k])});
     h+='<div class="card"><div class="sname">'+esc(o.j.code||"")+'</div><div style="font-size:19px">أُنجز '+dn+' من '+t+(nx?' · الخطوة الحالية: '+esc(nx.name||""):' · انتهت كل الخطوات')+'</div>'+(o.j.after?'<div style="font-size:17px;color:#7d6672">تبدأ بعد بداية الترييح في العجنة الأولى</div>':'')+'<button class="pri" data-aj="'+n+'" style="margin-top:10px">افتح خطوات '+esc(o.j.code||"")+'</button></div>'});
-  var M=aDPmem();if(M.length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، ")+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button></div>'+h.slice(h.indexOf('<div class="main">')+18);
+  var M=aDPmem();if(M.length)h='<div style="background:#b00020;color:#fff;padding:10px 22px;font-size:19px"><b>وضع المدير · على التابليت '+AJ.op.length+' عجنات مفتوحة</b></div><div class="main"><div class="card" style="background:#EEF7F0"><div class="sname">📋 التحضير اليومي</div><div style="font-size:19px">'+(AJ.dpPrev?'معاينة: كل العجنات المفتوحة بدأت، فلن تظهر للعامل اليوم. تظهر له مع العجنة الجديدة التالية.':'مرة واحدة لكل عجنات اليوم: '+M.map(function(o){return esc(o.j.code||"")}).join("، "))+'</div><button class="pri" id="a_dp" style="margin-top:10px">افتح خطوات التحضير</button></div>'+h.slice(h.indexOf('<div class="main">')+18);
   h+='<button class="sec" id="a_q" style="width:100%">خروج</button></div>';$("app").innerHTML=h;wm();if($("a_dp"))$("a_dp").onclick=function(){aLast=Date.now();aopenDP()};
   document.querySelectorAll("[data-aj]").forEach(function(b){b.onclick=function(){aLast=Date.now();aopen(+b.dataset.aj)}});$("a_q").onclick=function(){aout("")}}
 /* doughs that will use today's prep page = open doughs with no step done after their own prep steps */
-function aDPmem(){return AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})})}
+function aDPmem(){var m=AJ.op.filter(function(o){var d=adone(o);return !Object.keys(d).some(function(k){return !DPS[k]&&k.charAt(0)!=="#"})});AJ.dpPrev=!m.length;return m.length?m:AJ.op.slice()}
 function aopenDP(){var M=aDPmem(),mem=M.map(function(o){var j=JSON.parse(o.raw);fixJob(j);j._id=o.id;return j});if(!mem.length)return;
   nmJob(mem[0]);var day=dday(),P={_id:"DP-"+day,code:"التحضير",tid:"DP",b:day,dp:1,nm:Object.assign({},NM),steps:dpSteps(mem),fix:{}};
-  dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});
+  dpNB().forEach(function(x,k){P.steps.push(dpFlour(x,"nb_"+x.c+"_"+k,1))});if(!P.steps.length){toastA("لا توجد خطوات تحضير في العجنات المفتوحة");return}
   var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(x&&x.job===P._id&&x.kind!=="go")done[x.sid||""]={end:x.end,worker:x.worker,v:x.v||{}}});
   A={dp:1,id:P._id,raw:"",mem:M,job:P,i:0,done:done,log:[],fx:[],ed:false,n:"dp"};A.b0=JSON.stringify(P.steps);A.f0="{}";
   for(var k=0;k<P.steps.length;k++){if(!aDone(k)&&!P.steps[k].skip){A.i=k;break}}aview()}
