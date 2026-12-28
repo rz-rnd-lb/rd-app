@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.39",BUILD="1798455443";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.40",BUILD="1798455679";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -313,7 +313,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   $("a_p").onclick=function(){A.i=astep(-1);aview()};$("a_n").onclick=function(){A.i=astep(1);aview()};
   if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};
 
-  $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip)delete s.skip;else s.skip=1;aLog(b,s);aview()};
+  $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip){delete s.skip;aLog(b,s);aview();return}/* a skip needs a second yes (Riyad 28-12: step 13 got skipped by an accidental tap) */ask('<p>هل تريد تخطّي الخطوة «'+esc(s.name||"")+'»؟ لن تظهر للعامل.</p>',"نعم، تخطَّها","لا",function(y){if(!y)return;s.skip=1;aLog(b,s);aview()})};
   $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
     goUpd()};
   if($("a_x"))$("a_x").onclick=function(){ask("<p>الخروج بلا حفظ؟ تضيع كل التعديلات.</p>","خروج","رجوع",function(y){if(y)aout("لم يُحفظ أي تعديل")})}}
