@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.48",BUILD="1798464062";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.49",BUILD="1798464547";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -291,7 +291,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   var run=!d&&!A.inl&&!s.skip&&!A.ro;CTX=null;if(run){var J=aJ(),c={i:A.i,s:s};R=runOf(skey(J,A.i));CTX={J:J,c:c,R:R}}
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;LIVE=(A.inl||A.ro)?null:s;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;LIVE=null;
   h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم</button>'+(s.dur&&R.go?'<button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
-  if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)});if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
+  if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)&&!(s.sid==="mat"&&!(s.fields||[]).some(function(f){return f.id===k}))});/* «تجهيز الإضافات»: prep-page copies (flour/salt/yeast checks) stay on the prep page, Riyad 28-12 */if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
   if(A.inl){h+='</div><div class="bar"><button class="pri" id="i_ok">✓ انتهيت من التعديل</button><button class="sec" id="i_no">إلغاء</button></div>';aPut(h);
