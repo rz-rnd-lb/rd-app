@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.35",BUILD="1798447287";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.36",BUILD="1798453184";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -588,7 +588,11 @@ function render(){if(!S.worker)return;pickJob();
     if(s.dur&&!R.go)h+='<button class="pri" id="bgo">▶ ابدأ</button>';
     else h+='<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم</button>';
     h+='</div>';
-    $("app").innerHTML=h;top_();jbind();bind(s,R);tick();return}
+    /* same step drawn again (new data from the server, a chip tap): keep the scroll place and the box being typed in */
+    var sc=document.scrollingElement||document.documentElement,mn=document.querySelector(".main"),y=sc.scrollTop,my=mn?mn.scrollTop:0,same=render.k===key,ae=document.activeElement,fi=ae&&ae.dataset&&ae.dataset.in,ss=null;try{ss=fi?ae.selectionStart:null}catch(e){}
+    $("app").innerHTML=h;top_();jbind();bind(s,R);render.k=key;
+    if(same){sc.scrollTop=y;var m2=document.querySelector(".main");if(m2)m2.scrollTop=my;if(fi){var ne=document.querySelector('[data-in="'+fi+'"]');if(ne){try{ne.focus({preventScroll:true});if(ss!=null)ne.setSelectionRange(ss,ss)}catch(e){}sc.scrollTop=y;if(m2)m2.scrollTop=my}}}
+    tick();return}
   S.run=null;S.cur=null;$("app").innerHTML=h+'</div>';top_();jbind()}
 function jbind(){document.querySelectorAll("[data-jt]").forEach(function(b){b.onclick=function(){selJob(b.dataset.jt)}});tick()}
 var EDM=false,EDV=null,FXN=null,LIVE=null,CTX=null,OWNNAME="رياض (المدير)";
@@ -692,7 +696,7 @@ var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAu
   try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}}
 function tick(){var seen={};(S.open||[]).forEach(function(j){if(lockOf(j))return;var c=curOf(j);if(!c||!c.s.dur)return;var R=S.runs[skey(j,c.i)];if(!R||!R.go)return;seen[R.key]=1;tickOne(j,c,R)});
   if(A&&CTX&&CTX.R&&CTX.R.go&&CTX.c.s.dur&&!seen[CTX.R.key])tickOne(CTX.J,CTX.c,CTX.R)}
-function tickOne(j,c,R){var s=c.s,on=CTX?CTX.J===j:S.job===j,left=Math.round(s.dur*60-(Date.now()-R.go)/1000);
+function tickOne(j,c,R){var s=c.s,on=CTX?(CTX.J===j||CTX.R===R||(CTX.R&&CTX.R.key===R.key)):S.job===j,left=Math.round(s.dur*60-(Date.now()-R.go)/1000);
   var t=on?$("tm"):null;if(t){t.textContent=fmt(left);t.className="timer"+(left<0?" over":"")}
   var tt=document.querySelector('[data-jtm="'+j._id+'"]');if(tt)tt.textContent=fmt(left);
   var show=function(){if(!on&&!A){localStorage.setItem("st_sel",j._id);S.job=j;render()}};
