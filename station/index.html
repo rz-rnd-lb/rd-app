@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.57",BUILD="1798531404";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.58",BUILD="1798536048";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -703,7 +703,7 @@ function r2Card(job){var V=valsOf(job)||{},g=function(sid,id){var x=V[sid]&&V[si
   return'<div class="card" style="font-size:21px;background:#F4F8FF;border:2px solid #3A6EA5"><div>حرارة قلب الرغيف (من الخطوة 13): '+nv(c," °م")+'</div><div>ارتفاع العيّنة عند نهاية الراحة الأولى: '+nv(r,"%")+'</div><div style="margin-top:8px;font-size:23px;font-weight:700;color:'+col+'">← القرار: '+esc(d)+'</div></div>'}
 function wtNum(job,R){if(!job||!job.wt)return null;var m=wtCard(job,R).match(/<bdi dir="ltr">([^<]*)<\/bdi> °م/);return m?m[1]:null}
 function wtLine(job,R,x){if(!job.wt||x.indexOf("بالحرارة المطلوبة")<0)return null;var c=wtCard(job,R),m=c.match(/<bdi dir="ltr">([^<]*)<\/bdi> °م/);return esc(x).replace("بالحرارة المطلوبة","بالحرارة المطلوبة: "+(m?'<b style="color:#b00020"><bdi dir="ltr">'+m[1]+"</bdi> °م</b>":"(تُحسب تلقائياً من أرقام صفحة التحضير)"))}
-function wtCard(job,R){var W=job.wt,V=valsOf(job),WM={tf:"w_tf",ts:"w_ts",tsr:"w_tsr"},num=function(q,k){var a=null;if(q&&R&&WM[q[1]]&&R.v[WM[q[1]]]!=null&&R.v[WM[q[1]]]!=="")a=String(R.v[WM[q[1]]]);
+function wtCard(job,R){var W=job.wt,V=valsOf(job);/* owner mode (Riyad 29-12): readings come from the owner run (A.done), so the owner sees the same number as the worker */if(typeof A!=="undefined"&&A&&A.done&&A.job&&A.job._id===job._id)Object.keys(A.done).forEach(function(k){var d=A.done[k];if(d&&d.v)V[k]=Object.assign({},d.v,V[k]||{})});var WM={tf:"w_tf",ts:"w_ts",tsr:"w_tsr"},num=function(q,k){var a=null;if(q&&R&&WM[q[1]]&&R.v[WM[q[1]]]!=null&&R.v[WM[q[1]]]!=="")a=String(R.v[WM[q[1]]]);
     if(a==null){var x=q&&V[q[0]]&&V[q[0]][q[1]];if((x==null||x==="")&&q)x=wtDP(job,q);a=String(x==null?"":x)}a=a.replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).match(/-?\d+(\.\d+)?/g);if(a&&a.length){var t=0;a.forEach(function(n){t+=parseFloat(n)});return t/a.length}var p=(W.pre||{})[k];return p==null?NaN:+p};
   var tf=num((W.src||{}).tf,"tf"),ts=num((W.src||{}).ts,"ts"),ta=num((W.src||{}).ta,"ta"),n4=W.n===4,miss=isNaN(tf)||isNaN(ts)||(n4&&isNaN(ta)),wv=W.n*W.ddt-W.fr-tf-ts-(n4?ta:0);
   return'<div class="card wt" id="wtc"><div class="wtl">حرارة الماء المطلوبة</div>'+(miss?'<div class="hint">تظهر بعد تسجيل حرارة الطحين والبادئ'+(n4?' ومكان العمل':'')+'</div>':'<div class="wtn"><bdi dir="ltr">'+(Math.round(wv*10)/10)+'</bdi> °م</div><div class="hint">اضبط جهاز الماء على هذا الرقم'+(wv<4?' · الرقم منخفض جداً: جزء من الماء ثلج مجروش بنفس الوزن':'')+'</div>')+'</div>'}
