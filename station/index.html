@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.56",BUILD="1798531081";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.57",BUILD="1798531404";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -290,7 +290,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   if(A.ro)h+='<div class="card" style="background:#FFF6D6;font-size:19px">📋 خطوات التحضير اليوم · <b>للقراءة فقط</b>. للرجوع اضغط «↩ العجنة».</div>';if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   var run=!d&&!A.inl&&!s.skip&&!A.ro;CTX=null;if(run){var J=aJ(),c={i:A.i,s:s};R=runOf(skey(J,A.i));CTX={J:J,c:c,R:R}}
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;LIVE=(A.inl||A.ro)?null:s;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;LIVE=null;
-  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم</button>'+(s.dur&&R.go?'<button class="sec" id="bed">⏱ عدّل وقت البدء</button><button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
+  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم'+(R.endAt?' <small>(الانتهاء '+hm(R.endAt)+')</small>':'')+'</button><button class="sec" id="bea">⏱ وقت الانتهاء</button>'+(s.dur&&R.go?'<button class="sec" id="bed">⏱ عدّل وقت البدء</button><button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)&&!(s.sid==="mat"&&!(s.fields||[]).some(function(f){return f.id===k}))});/* «تجهيز الإضافات»: prep-page copies (flour/salt/yeast checks) stay on the prep page, Riyad 28-12 */if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -314,7 +314,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
       if(f.type==="one")setFx(f.id,e.dataset.o);else{var a=(Array.isArray(cur)?cur:String(cur||"").split("، ").filter(Boolean)).slice(),i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);setFx(f.id,a)}}});
     document.querySelectorAll(".arv [data-in]").forEach(function(e){e.onchange=function(){var nv=dig(e.value).trim();if(nv===String(R.v[e.dataset.in]==null?"":R.v[e.dataset.in]))return;setFx(e.dataset.in,nv)}})}
   $("a_p").onclick=function(){A.i=astep(-1);aview()};$("a_n").onclick=function(){A.i=astep(1);aview()};
-  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};if($("bed"))$("bed").onclick=function(){aEditGo(s,R)};if($("bend"))$("bend").onclick=function(){aEditEnd(s,d)};
+  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};if($("bed"))$("bed").onclick=function(){aEditGo(s,R)};if($("bend"))$("bend").onclick=function(){aEditEnd(s,d)};if($("bea"))$("bea").onclick=function(){aTimeAsk("وقت الانتهاء",R.endAt||Date.now(),function(nv){if(nv>Date.now()+60000){toastA("لا يمكن وقتاً بعد الآن");return}if((R.go||R.sh)&&nv<=(R.go||R.sh)){toastA("الانتهاء يجب أن يكون بعد البدء");return}R.endAt=nv;saveRun();toastA("⏱ عند «تم» يُسجَّل الانتهاء "+hm(nv));aview()})};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip){delete s.skip;aLog(b,s);aview();return}/* a skip needs a second yes (Riyad 28-12: step 13 got skipped by an accidental tap) */ask('<p>هل تريد تخطّي الخطوة «'+esc(s.name||"")+'»؟ لن تظهر للعامل.</p>',"نعم، تخطَّها","لا",function(y){if(!y)return;s.skip=1;aLog(b,s);aview()})};
   $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
@@ -771,10 +771,10 @@ function bind(s,R){
 function shot(cb){var i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";
   i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var img=new Image();img.onload=function(){var W=800,sc=Math.min(1,W/Math.max(img.width,img.height)),c=document.createElement("canvas");
     c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);cb(c.toDataURL("image/jpeg",.6))};img.src=URL.createObjectURL(f)};i.click()}
-function finish(s,R,J,c){J=J||S.job;c=c||S.cur;var end=Date.now();
+function finish(s,R,J,c){J=J||S.job;c=c||S.cur;var end=Date.now();if(R.endAt&&R.endAt<=end&&R.endAt>(R.go||R.sh||0))end=R.endAt;/* owner set the real end before «تم» (Riyad 29-12) */
   var OW=!!CTX&&CTX.J===J,rec={job:J._id,code:J.code,i:c.i,sid:s.sid||"",name:s.name,worker:OW?OWNNAME:S.worker,wid:OW?"OWNER":(S.wid||""),own:OW?1:0,go:R.go||R.sh,end:end,v:R.v,ext:Math.max(0,R.go&&s.dur?Math.round((end-R.go)/60000-s.dur):0)};
   fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(rec),at:end}).catch(function(){});
-  S.done[R.key]=1;if(!J.dp)S.done[c.i!=null?J._id+"#"+c.i:R.key]=1;else{var lv=dpLV();lv[s.sid]=R.v;localStorage.setItem("dp_v_"+dday(),JSON.stringify(lv))}saveDone();delete S.runs[R.key];S.run=null;saveRun();if(OW&&A){A.done[s.sid||("#"+c.i)]={end:end,worker:OWNNAME,v:JSON.parse(JSON.stringify(R.v))};CTX=null;var nx=astep(1);toastA("✓ سُجّلت باسم "+OWNNAME);if(nx!==A.i)A.i=nx;aview();return}pickJob();render()}
+  S.done[R.key]=1;if(!J.dp)S.done[c.i!=null?J._id+"#"+c.i:R.key]=1;else{var lv=dpLV();lv[s.sid]=R.v;localStorage.setItem("dp_v_"+dday(),JSON.stringify(lv))}saveDone();delete S.runs[R.key];S.run=null;saveRun();if(OW&&A){A.done[s.sid||("#"+c.i)]={end:end,go:R.go||R.sh,worker:OWNNAME,v:JSON.parse(JSON.stringify(R.v)),ex:rec};CTX=null;var nx=astep(1);toastA("✓ سُجّلت باسم "+OWNNAME);if(nx!==A.i)A.i=nx;aview();return}pickJob();render()}
 
 /* ---------- timer + alarms ---------- */
 var AC=null;function beep(n){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();for(var k=0;k<(n||3);k++){var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.value=.4;o.start(AC.currentTime+k*.5);o.stop(AC.currentTime+k*.5+.3)}}catch(e){}
