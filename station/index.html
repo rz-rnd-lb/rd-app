@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.55",BUILD="1798529663";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.56",BUILD="1798531081";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -262,7 +262,7 @@ function awriteDP(cb){var X=A,now=Date.now(),b=JSON.parse(X.b0||"[]"),ch={};X.jo
     return afs.collection("st_log").add({__j:JSON.stringify({kind:"review",job:X.id,code:"التحضير",at:now,changes:X.log,jobs:X.mem.map(function(o){return o.id})}),at:now}).catch(function(){})}).then(function(){cb("")}).catch(function(e){
     ask("<p>"+(e&&e.code==="chg"?"تغيّر الإرسال على الخادم أثناء المراجعة. لم يُحفظ شيء: افتح المراجعة من جديد.":"تعذّر الحفظ. تأكد من الإنترنت ثم اضغط «💾 احفظ» مرة ثانية.")+"</p>","حسناً",null,function(){if(e&&e.code==="chg")aout("لم يُحفظ أي تعديل");else aview()})})}
 function adone(best){var done={};AJ.ins.forEach(function(d){var x=dec(d.data());if(!x||x.kind==="go"||x.kind==="cancel"||!x.job)return;var o=AJ.jobs[x.job];
-      if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);done[k]={end:x.end,worker:x.worker,v:x.v||{}}}});return done}
+      if(x.job===best.id||(o&&o.tid===(best.j.tid||"")&&o.b===(best.j.b||"")&&(!o.test||best.j.test))){var k=x.sid||("#"+x.i);if(done[k]&&(done[k].efx||0)>(x.efx||0))return;done[k]={end:x.end,go:x.go,worker:x.worker,v:x.v||{},efx:x.efx||0,ex:x}}});return done}
 function aopen(n){var best=AJ.op[n];if(!best)return;
     var done=adone(best);
     var j=JSON.parse(best.raw);fixJob(j);j._id=best.id;if(!window.NODP){dpMat(j);if(!done.weigh)fixWeigh(j)}
@@ -294,6 +294,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)&&!(s.sid==="mat"&&!(s.fields||[]).some(function(f){return f.id===k}))});/* «تجهيز الإضافات»: prep-page copies (flour/salt/yeast checks) stay on the prep page, Riyad 28-12 */if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
+  if(d&&d.end&&!A.dp&&!A.ro&&!A.inl)h+='<div class="card" style="display:flex;justify-content:space-between;align-items:center;font-size:19px"><span>انتهت: <b>'+hm(d.end)+'</b>'+(d.efx?' <small style="color:#b00020">(عُدّل)</small>':'')+'</span><button class="sec" id="bend" style="width:auto;padding:8px 18px">⏱ عدّل وقت الانتهاء</button></div>';
   if(A.inl){h+='</div><div class="bar"><button class="pri" id="i_ok">✓ انتهيت من التعديل</button><button class="sec" id="i_no">إلغاء</button></div>';aPut(h);
     $("i_no").onclick=function(){A.inl=false;aview()};$("i_ok").onclick=function(){inlSave(s)};return}
   if(A.ro){h+='</div><div class="bar"><button class="sec" id="a_p"'+(astep(-1)!==A.i?'':' disabled')+'>▶ السابقة</button><button class="pri" id="a_bk">↩ العجنة</button><button class="sec" id="a_n"'+(astep(1)!==A.i?'':' disabled')+'>التالية ◀</button></div>';aPut(h);document.querySelectorAll('.main input,.main textarea,.main select').forEach(function(e){e.disabled=true});
@@ -313,7 +314,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
       if(f.type==="one")setFx(f.id,e.dataset.o);else{var a=(Array.isArray(cur)?cur:String(cur||"").split("، ").filter(Boolean)).slice(),i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);setFx(f.id,a)}}});
     document.querySelectorAll(".arv [data-in]").forEach(function(e){e.onchange=function(){var nv=dig(e.value).trim();if(nv===String(R.v[e.dataset.in]==null?"":R.v[e.dataset.in]))return;setFx(e.dataset.in,nv)}})}
   $("a_p").onclick=function(){A.i=astep(-1);aview()};$("a_n").onclick=function(){A.i=astep(1);aview()};
-  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};if($("bed"))$("bed").onclick=function(){aEditGo(s,R)};
+  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};if($("bed"))$("bed").onclick=function(){aEditGo(s,R)};if($("bend"))$("bend").onclick=function(){aEditEnd(s,d)};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip){delete s.skip;aLog(b,s);aview();return}/* a skip needs a second yes (Riyad 28-12: step 13 got skipped by an accidental tap) */ask('<p>هل تريد تخطّي الخطوة «'+esc(s.name||"")+'»؟ لن تظهر للعامل.</p>',"نعم، تخطَّها","لا",function(y){if(!y)return;s.skip=1;aLog(b,s);aview()})};
   $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
@@ -348,11 +349,17 @@ function aCancel(s,R){ask("<p>إلغاء بدء هذه الخطوة؟ يرجع �
     try{if(auth&&auth.currentUser)fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"cancel",job:J._id,code:J.code,i:A.i,sid:s.sid||"",name:s.name,worker:OWNNAME,wid:"OWNER",own:1,go:g,at:now}),at:now}).catch(function(){})}catch(e){}
     toastA("⏹ أُلغي بدء الخطوة");aview()})}
 /* owner: correct the start time of a running step (Riyad 29-12: a dead button can make the real start 30–60 min earlier) */
-function aEditGo(s,R){var p2=function(n){return(n<10?"0":"")+n},d0=new Date(R.go),cur=p2(d0.getHours())+":"+p2(d0.getMinutes()),nv=R.go;
+function aTimeAsk(lbl,base,cb){var p2=function(n){return(n<10?"0":"")+n},d0=new Date(base),cur=p2(d0.getHours())+":"+p2(d0.getMinutes()),nv=base;
   var draw=function(){var d=new Date(nv);$("egv").textContent=p2(d.getHours())+":"+p2(d.getMinutes())};
-  ask('<p>وقت البدء المسجّل الآن: <b>'+cur+'</b></p><p style="font-size:19px">اكتب وقت البدء الحقيقي (مثال 0915 أو 9:15):</p><input id="egi" inputmode="numeric" style="font-size:28px;text-align:center" placeholder="'+cur+'"><div style="display:flex;gap:14px;align-items:center;justify-content:center;margin-top:12px"><button class="sec" data-eq="1" style="width:84px;height:84px;font-size:40px;padding:0">+</button><div style="text-align:center"><div style="font-size:17px;color:#7d6672">الوقت الجديد</div><b id="egv" style="font-size:34px">'+cur+'</b></div><button class="sec" data-eq="-1" style="width:84px;height:84px;font-size:40px;padding:0">−</button></div><p style="font-size:16px;color:#7d6672">كل ضغطة دقيقة · اضغط مطوّلاً ليسرع</p>',"احفظ الوقت","رجوع",function(y){if(!y||nv===R.go)return;aSetGo(s,R,nv)});
+  ask('<p>'+lbl+' المسجّل الآن: <b>'+cur+'</b></p><p style="font-size:19px">اكتب الوقت الحقيقي (مثال 0915 أو 9:15):</p><input id="egi" inputmode="numeric" style="font-size:28px;text-align:center" placeholder="'+cur+'"><div style="display:flex;gap:14px;align-items:center;justify-content:center;margin-top:12px"><button class="sec" data-eq="1" style="width:84px;height:84px;font-size:40px;padding:0">+</button><div style="text-align:center"><div style="font-size:17px;color:#7d6672">الوقت الجديد</div><b id="egv" style="font-size:34px">'+cur+'</b></div><button class="sec" data-eq="-1" style="width:84px;height:84px;font-size:40px;padding:0">−</button></div><p style="font-size:16px;color:#7d6672">كل ضغطة دقيقة · اضغط مطوّلاً ليسرع</p>',"احفظ الوقت","رجوع",function(y){if(!y||nv===base)return;cb(nv)});
   document.querySelectorAll("[data-eq]").forEach(function(b){var sg=+b.dataset.eq,tm=null,n=0,step=function(){var d=n<8?1:n<20?5:15;nv+=sg*d*60000;n++;$("egi").value="";draw()},stop=function(){clearTimeout(tm);tm=null},rep=function(){step();tm=setTimeout(rep,n<8?350:200)};b.onpointerdown=function(e){e.preventDefault();n=0;stop();rep()};b.onpointerup=b.onpointerleave=b.onpointercancel=stop});
-  $("egi").oninput=function(){var x=dig(this.value).replace(/[^0-9]/g,"");if(x.length<3)return;var h=+x.slice(0,x.length-2),m=+x.slice(-2);if(h>23||m>59)return;var d=new Date(R.go);d.setHours(h,m,0,0);if(d.getTime()>Date.now()+60000)d.setDate(d.getDate()-1);nv=d.getTime();draw()}}
+  $("egi").oninput=function(){var x=dig(this.value).replace(/[^0-9]/g,"");if(x.length<3)return;var h=+x.slice(0,x.length-2),m=+x.slice(-2);if(h>23||m>59)return;var d=new Date(base);d.setHours(h,m,0,0);if(d.getTime()>Date.now()+60000)d.setDate(d.getDate()-1);nv=d.getTime();draw()}}
+function aEditGo(s,R){aTimeAsk("وقت البدء",R.go,function(nv){aSetGo(s,R,nv)})}
+/* owner: correct the end time of a finished step (Riyad 29-12); a new reading with the same values and the corrected end goes to st_in, the newest correction wins */
+function aEditEnd(s,d){if(!d||!d.end)return;aTimeAsk("وقت الانتهاء",d.end,function(nv){var now=Date.now();if(nv>now+60000){toastA("لا يمكن وقتاً بعد الآن");return}if(d.go&&nv<=d.go){toastA("الانتهاء يجب أن يكون بعد البدء");return}
+  var J=aJ(),x=JSON.parse(JSON.stringify(d.ex||{}));x.job=x.job||J._id;x.code=x.code||J.code;x.i=x.i!=null?x.i:A.i;x.sid=s.sid||"";x.name=s.name;x.v=d.v||{};x.go=d.go||x.go;x.end=nv;x.efx=now;x.eold=d.end;x.eby=OWNNAME;delete x.kind;
+  try{if(auth&&auth.currentUser)fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(x),at:now}).catch(function(){})}catch(e){}
+  d.end=nv;d.efx=now;d.ex=x;var dt=new Date(nv);toastA("⏱ وقت الانتهاء صار "+(dt.getHours()<10?"0":"")+dt.getHours()+":"+(dt.getMinutes()<10?"0":"")+dt.getMinutes());aview()})}
 function aSetGo(s,R,nv){var now=Date.now();if(nv>now+60000){toastA("لا يمكن وقتاً بعد الآن");return}
   var J=aJ(),old=R.go;R.go=nv;R.fa=R.fa||[];
   (s.al||[]).forEach(function(a,k){var due=nv+a.m*60000<=now,i=R.fa.indexOf(k);
