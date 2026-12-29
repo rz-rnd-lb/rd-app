@@ -72,7 +72,7 @@ input[data-pw]{-webkit-text-security:disc}input[data-pw="0"]{-webkit-text-securi
 "use strict";
 /* Station: shows one coded step at a time and sends readings. It can read only the
    step queue (st_q) and add readings (st_in); the database refuses everything else. */
-var EMAIL="tablet1@rd-station.local",VER="محطة 3.54",BUILD="1798466507";
+var EMAIL="tablet1@rd-station.local",VER="محطة 3.55",BUILD="1798529663";
 /* own named app: its sign-in is stored apart from the owner app on the same site */
 var fb=window.firebase,fapp=fb.initializeApp(window.RD_FB_CONFIG,"station");
 var auth=fapp.auth(),fs=fapp.firestore();
@@ -290,7 +290,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
   if(A.ro)h+='<div class="card" style="background:#FFF6D6;font-size:19px">📋 خطوات التحضير اليوم · <b>للقراءة فقط</b>. للرجوع اضغط «↩ العجنة».</div>';if(s.skip)h+='<div class="card" style="border:2px dashed #b00020;color:#b00020;font-size:20px">هذه الخطوة لن تظهر للعامل (تخطّي).</div>';
   var run=!d&&!A.inl&&!s.skip&&!A.ro;CTX=null;if(run){var J=aJ(),c={i:A.i,s:s};R=runOf(skey(J,A.i));CTX={J:J,c:c,R:R}}
   FXN=A.inl?null:FX0;EDM=!!A.inl;EDV=null;LIVE=(A.inl||A.ro)?null:s;var sh=stepHtml(s,R,A.job);EDM=false;EDV=null;FXN=null;LIVE=null;
-  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم</button>'+(s.dur&&R.go?'<button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
+  h+='<div class="'+(d&&!A.inl&&!A.dp?'arv':'')+'" style="'+(run||A.inl?'':'pointer-events:none')+(s.skip?';opacity:.45':'')+'">'+sh+(run?'<div class="bar" style="border-radius:16px">'+(s.dur&&!R.go?'<button class="pri" id="bgo">▶ ابدأ</button>':'<button class="pri" id="bok"'+(ready(s,R)?'':' data-off="1"')+'>✓ تم</button>'+(s.dur&&R.go?'<button class="sec" id="bed">⏱ عدّل وقت البدء</button><button class="sec" id="bcx">⏹ أوقف العدّاد وألغِ البدء</button>':''))+'</div>':'')+'</div>';
   if(d){var FX=(A.job.fix||{})[s.sid||("#"+A.i)]||{};var ks=Object.keys(d.v||{}).filter(function(k){return!/^ok_a/.test(k)&&!(s.sid==="mat"&&!(s.fields||[]).some(function(f){return f.id===k}))});/* «تجهيز الإضافات»: prep-page copies (flour/salt/yeast checks) stay on the prep page, Riyad 28-12 */if(ks.length)h+='<div class="card" style="font-size:19px"><b>ما سجّله '+esc(d.worker||"العامل")+':</b>'+ks.map(function(k){var f=(s.fields||[]).find(function(x){return x.id===k});var v=d.v[k],fx=FX[k],ph=Array.isArray(v)&&f&&f.type==="photo";
       var tv=ph?v.length+" صورة":(Array.isArray(v)?v.join("، "):String(v));
       return'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span>'+esc(f?f.label:k)+': '+(fx?'<s style="color:#999">'+esc(tv)+'</s> <b style="color:#b00020">'+esc(fx.v)+'</b> <small style="color:#7d6672">(مصحّح: '+esc(fx.why||"")+')</small>':'<b>'+esc(tv)+'</b>')+'</span>'+'</div>'}).join("")+'</div>'}
@@ -313,7 +313,7 @@ function aview(){if(!A)return;if(A.dp&&(A.job.steps[A.i]||{}).sid==="flv")return
       if(f.type==="one")setFx(f.id,e.dataset.o);else{var a=(Array.isArray(cur)?cur:String(cur||"").split("، ").filter(Boolean)).slice(),i=a.indexOf(e.dataset.o);if(i>=0)a.splice(i,1);else a.push(e.dataset.o);setFx(f.id,a)}}});
     document.querySelectorAll(".arv [data-in]").forEach(function(e){e.onchange=function(){var nv=dig(e.value).trim();if(nv===String(R.v[e.dataset.in]==null?"":R.v[e.dataset.in]))return;setFx(e.dataset.in,nv)}})}
   $("a_p").onclick=function(){A.i=astep(-1);aview()};$("a_n").onclick=function(){A.i=astep(1);aview()};
-  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};
+  if(run)bind(s,R);aLive(s);if($("bcx"))$("bcx").onclick=function(){aCancel(s,R)};if($("bed"))$("bed").onclick=function(){aEditGo(s,R)};
 
   $("a_s").onclick=function(){var b=JSON.stringify(s);if(s.skip){delete s.skip;aLog(b,s);aview();return}/* a skip needs a second yes (Riyad 28-12: step 13 got skipped by an accidental tap) */ask('<p>هل تريد تخطّي الخطوة «'+esc(s.name||"")+'»؟ لن تظهر للعامل.</p>',"نعم، تخطَّها","لا",function(y){if(!y)return;s.skip=1;aLog(b,s);aview()})};
   $("a_ok").onclick=function(){asave()};$("a_sv").onclick=function(){astay()};$("a_u").onclick=function(){
@@ -347,6 +347,22 @@ function aCancel(s,R){ask("<p>إلغاء بدء هذه الخطوة؟ يرجع �
     var J=aJ(),g=R.go,now=Date.now();R.go=null;R.fa=[];delete R.endA;Object.keys(R.v).forEach(function(k){if(/^ok_a/.test(k))delete R.v[k]});R.sh=now;saveRun();
     try{if(auth&&auth.currentUser)fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"cancel",job:J._id,code:J.code,i:A.i,sid:s.sid||"",name:s.name,worker:OWNNAME,wid:"OWNER",own:1,go:g,at:now}),at:now}).catch(function(){})}catch(e){}
     toastA("⏹ أُلغي بدء الخطوة");aview()})}
+/* owner: correct the start time of a running step (Riyad 29-12: a dead button can make the real start 30–60 min earlier) */
+function aEditGo(s,R){var p2=function(n){return(n<10?"0":"")+n},d0=new Date(R.go),cur=p2(d0.getHours())+":"+p2(d0.getMinutes()),nv=R.go;
+  var draw=function(){var d=new Date(nv);$("egv").textContent=p2(d.getHours())+":"+p2(d.getMinutes())};
+  ask('<p>وقت البدء المسجّل الآن: <b>'+cur+'</b></p><p style="font-size:19px">اكتب وقت البدء الحقيقي (مثال 0915 أو 9:15):</p><input id="egi" inputmode="numeric" style="font-size:28px;text-align:center" placeholder="'+cur+'"><div style="display:flex;gap:14px;align-items:center;justify-content:center;margin-top:12px"><button class="sec" data-eq="1" style="width:84px;height:84px;font-size:40px;padding:0">+</button><div style="text-align:center"><div style="font-size:17px;color:#7d6672">الوقت الجديد</div><b id="egv" style="font-size:34px">'+cur+'</b></div><button class="sec" data-eq="-1" style="width:84px;height:84px;font-size:40px;padding:0">−</button></div><p style="font-size:16px;color:#7d6672">كل ضغطة دقيقة · اضغط مطوّلاً ليسرع</p>',"احفظ الوقت","رجوع",function(y){if(!y||nv===R.go)return;aSetGo(s,R,nv)});
+  document.querySelectorAll("[data-eq]").forEach(function(b){var sg=+b.dataset.eq,tm=null,n=0,step=function(){var d=n<8?1:n<20?5:15;nv+=sg*d*60000;n++;$("egi").value="";draw()},stop=function(){clearTimeout(tm);tm=null},rep=function(){step();tm=setTimeout(rep,n<8?350:200)};b.onpointerdown=function(e){e.preventDefault();n=0;stop();rep()};b.onpointerup=b.onpointerleave=b.onpointercancel=stop});
+  $("egi").oninput=function(){var x=dig(this.value).replace(/[^0-9]/g,"");if(x.length<3)return;var h=+x.slice(0,x.length-2),m=+x.slice(-2);if(h>23||m>59)return;var d=new Date(R.go);d.setHours(h,m,0,0);if(d.getTime()>Date.now()+60000)d.setDate(d.getDate()-1);nv=d.getTime();draw()}}
+function aSetGo(s,R,nv){var now=Date.now();if(nv>now+60000){toastA("لا يمكن وقتاً بعد الآن");return}
+  var J=aJ(),old=R.go;R.go=nv;R.fa=R.fa||[];
+  (s.al||[]).forEach(function(a,k){var due=nv+a.m*60000<=now,i=R.fa.indexOf(k);
+    if(due&&i<0){R.fa.push(k);if(a.it&&a.it.length)a.it.forEach(function(m,q){R.v["ok_a"+k+"_"+q]=R.v["ok_a"+k+"_"+q]||"عُدّل"});else R.v["ok_a"+k]=R.v["ok_a"+k]||"عُدّل"}
+    if(!due&&i>=0){R.fa.splice(i,1);delete R.v["ok_a"+k];Object.keys(R.v).forEach(function(x){if(x.indexOf("ok_a"+k+"_")===0)delete R.v[x]})}});
+  if(nv+s.dur*60000>now)delete R.endA;saveRun();
+  try{if(auth&&auth.currentUser){var b={job:J._id,code:J.code,i:A.i,sid:s.sid||"",name:s.name,worker:OWNNAME,wid:"OWNER",own:1};
+    fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(Object.assign({kind:"cancel",go:old,at:now},b)),at:now}).catch(function(){});
+    fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify(Object.assign({kind:"go",go:nv,ed:1,old:old},b)),at:now+1}).catch(function(){})}}catch(e){}
+  var d=new Date(nv);toastA("⏱ وقت البدء صار "+(d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes());aview()}
 function aCanRun(){if(!(auth&&auth.currentUser)){ask("<p>التابليت غير مسجّل بحساب الجهاز، فلا تُحفظ القراءة. سجّل الجهاز أولاً.</p>","حسناً",null,function(){});return false}
   if(A.nw){ask("<p>احفظ العجنة الجديدة أولاً بـ «💾 احفظ»، ثم نفّذ الخطوة.</p>","حسناً",null,function(){});return false}return true}
 var FRZ=/^(prep|stw|str|fl_.*|nb_.*)$/;
@@ -616,7 +632,7 @@ function top_(){var t=$("top");if(!t)return;
 function jtabs(){var op=S.open||[];if(op.length<2)return"";return'<div class="jt" id="jt">'+op.map(function(j){var l=lockOf(j),c=curOf(j),R=c?S.runs[skey(j,c.i)]:null,
     al=!!(R&&c&&(c.s.al||[]).some(function(a,k){return R.fa.indexOf(k)>=0&&!alOk(a,k,R)}));
     return'<button data-jt="'+esc(j._id)+'" class="'+(S.job===j?"on":"")+(l?" lk":"")+(al?" al":"")+'"><b>'+(l?"🔒 ":(al?"⏰ ":""))+esc(j.code||"")+'</b><small>'+(l?esc(l):(c?esc(String(c.s.name||"").slice(0,34)):"انتهت كل الخطوات ✓"))+(R&&R.go&&c&&c.s.dur?' · <span data-jtm="'+esc(j._id)+'"></span>':'')+'</small></button>'}).join("")+'</div>'}
-function render(){if(!S.worker)return;pickJob();
+function render(){CTX=null;/* worker page never uses the owner context (Riyad 29-12: «تم» dead after owner mode on the same tablet) */if(!S.worker)return;pickJob();
   var c=curStep(),h='<div class="top" id="top"></div>'+jtabs()+'<div class="main">';
   if(S.job&&lockOf(S.job)){h+='<div class="ctr"><div style="font-size:30px">🔒 '+esc(S.job.code||"")+'</div><div style="font-size:22px;color:#7d6672">'+esc(lockOf(S.job))+'</div><div style="font-size:18px;color:#999">'+(/التحضير/.test(lockOf(S.job))?'تُفتح وحدها بعد انتهاء صفحة «التحضير»':'تُفتح وحدها عندما تضغطين «▶ ابدأ» في الترييح')+'</div></div>'}
   else if(!S.job){h+='<div class="ctr"><div style="font-size:28px">لا توجد خطوات الآن</div><div style="font-size:18px;color:#777">انتظر حتى تصلك الخطوة التالية</div>'+(S.qerr?'<div class="msg">تعذّر قراءة الخطوات: '+esc(S.qerr)+'</div>':'')+'<div style="font-size:13px;color:#bbb">'+(S.qn==null?"…":"q"+S.qn)+'</div></div>'}
@@ -743,7 +759,7 @@ function bind(s,R){
   var g=$("bgo");if(g)g.onclick=function(){var J0=CTX?CTX.J:S.job,C0=CTX?CTX.c:S.cur;if(CTX&&!aCanRun())return;R.go=Date.now();saveRun();
     /* start ping: the laptop timer starts at the same second as the tablet; it is not a finished step */
     try{fs.collection("st_in").add({by:auth.currentUser.uid,__j:JSON.stringify({kind:"go",job:J0._id,code:J0.code,i:C0.i,sid:s.sid||"",name:s.name,worker:CTX?OWNNAME:S.worker,wid:CTX?"OWNER":(S.wid||""),own:CTX?1:0,go:R.go}),at:R.go}).catch(function(){})}catch(e){}rr()};
-  var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R)){missWhy(s,R);return}var J1=CTX?CTX.J:S.job,C1=CTX?CTX.c:S.cur;if(CTX&&!aCanRun())return;
+  var k=$("bok");if(k)k.onclick=function(){if(!ready(s,R)){missWhy(s,R);return}if(CTX&&!A)CTX=null;var J1=CTX?CTX.J:S.job,C1=CTX?CTX.c:S.cur;if(CTX&&!aCanRun())return;
     ask('<p>هل أنهيت هذه الخطوة بالكامل؟</p><p style="font-size:18px;color:#b00020">بعد التأكيد لا يمكن الرجوع إليها.</p>',"نعم، انتهت","لا، ليس بعد",function(y){if(y)finish(s,R,J1,C1)})}}
 function shot(cb){var i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";
   i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var img=new Image();img.onload=function(){var W=800,sc=Math.min(1,W/Math.max(img.width,img.height)),c=document.createElement("canvas");
